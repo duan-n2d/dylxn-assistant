@@ -1,6 +1,7 @@
 import json
 import re
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -47,23 +48,26 @@ def _get_field(value: Any, *keys: str) -> Any:
     return None
 
 
-def index_chunks(chunks: list[Any]) -> None:
+def index_chunks(
+    chunks: list[Any],
+    db_path: Path = DEFAULT_FTS_DB,
+) -> None:
     """
     Store chunk metadata and content into SQLite FTS index.
     """
     if not chunks:
         return
 
-    with get_connection() as connection:
+    with closing(get_connection(db_path)) as connection:
         connection.execute("DELETE FROM chunks_fts")
 
         for chunk in chunks:
             if hasattr(chunk, "id"):
-                chunk_id = getattr(chunk, "id")
-                source = getattr(chunk, "source")
-                title = getattr(chunk, "title")
-                heading = getattr(chunk, "heading")
-                content = getattr(chunk, "content")
+                chunk_id = chunk.id
+                source = chunk.source
+                title = chunk.title
+                heading = chunk.heading
+                content = chunk.content
                 metadata = getattr(chunk, "metadata", {})
             else:
                 chunk_id = _get_field(chunk, "chunk_id", "id")
@@ -71,7 +75,7 @@ def index_chunks(chunks: list[Any]) -> None:
                 title = _get_field(chunk, "title")
                 heading = _get_field(chunk, "heading")
                 content = _get_field(chunk, "content")
-                metadata = _get_field(chunk, "metadata", {}) or {}
+                metadata = _get_field(chunk, "metadata") or {}
 
             connection.execute(
                 """
@@ -97,25 +101,45 @@ def index_chunks(chunks: list[Any]) -> None:
         connection.commit()
 
 
+def build_match_query(query: str) -> str | None:
+    """
+    Turn a natural-language question into an FTS5 MATCH expression.
+
+    Terms are OR-ed, not AND-ed: a question such as "What is the difference
+    between OLTP and OLAP?" rarely has every word in one chunk, so an implicit
+    AND matched almost nothing. BM25's IDF already down-weights common words, so
+    OR keeps recall while rare terms (OLTP, HNSW, DSPy) still dominate the rank.
+    Each term is quoted so FTS5 operators and punctuation in the question are
+    treated as plain text.
+    """
+    if not query or not query.strip():
+        return None
+
+    terms = re.findall(r"[^\W_]+", query, flags=re.UNICODE)
+    terms = list(dict.fromkeys(term.lower() for term in terms if len(term) > 1))
+    if not terms:
+        return None
+
+    return " OR ".join(f'"{term}"' for term in terms)
+
+
 def keyword_search(
     query: str,
     limit: int = 5,
     db_path: Path = DEFAULT_FTS_DB,
 ) -> list[dict[str, Any]]:
     """
-    Fuse lexical matches with the semantic candidate set.
-    Returns a list of match dictionaries with a SQLite BM25 score.
+    Lexical (BM25) search over the SQLite FTS5 index.
+
+    Results are ordered best first. `score` is the BM25 relevance as a positive
+    number (higher is better). SQLite's bm25() returns the negated value, which
+    is why the raw column is flipped here.
     """
-    if not query or not query.strip():
+    normalized = build_match_query(query)
+    if normalized is None:
         return []
 
-    terms = re.findall(r"[^\W_]+", query, flags=re.UNICODE)
-    if not terms:
-        return []
-
-    normalized = " ".join(f'"{term}"' for term in terms)
-
-    with get_connection(db_path) as connection:
+    with closing(get_connection(db_path)) as connection:
         rows = connection.execute(
             """
             SELECT
@@ -152,7 +176,7 @@ def keyword_search(
                 "heading": row["heading"],
                 "content": row["content"],
                 "metadata": parsed_metadata,
-                "score": float(row["score"]),
+                "score": -float(row["score"]),
             }
         )
 

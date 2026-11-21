@@ -1,9 +1,15 @@
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from de_assistant.retrieval.embeddings import embed_query
 from de_assistant.retrieval.keyword_store import keyword_search
 from de_assistant.retrieval.vector_store import get_client, search
+
+RetrievalMode = Literal["hybrid", "semantic", "keyword"]
+
+# Standard RRF constant (Cormack et al., 2009). Larger k flattens the
+# difference between rank 1 and rank 10.
+RRF_K = 60
 
 
 @dataclass
@@ -14,146 +20,137 @@ class RetrievedChunk:
     title: str
     heading: str | None
     metadata: dict[str, Any]
+    chunk_id: str | None = None
+    semantic_score: float | None = None
+    keyword_score: float | None = None
+
+
+def _identity(item: dict[str, Any]) -> str:
+    """
+    Key that identifies the same chunk in both indexes.
+
+    Both Qdrant payloads and FTS rows carry `chunk_id`; fall back to the content
+    fields for indexes built before `chunk_id` was stored.
+    """
+    chunk_id = item.get("chunk_id")
+    if chunk_id:
+        return str(chunk_id)
+
+    return "|".join(str(item.get(key) or "") for key in ("source", "title", "heading", "content"))
 
 
 class Retriever:
+    """
+    Semantic (Qdrant), keyword (SQLite FTS5 BM25) or hybrid retrieval.
+
+    Hybrid mode fuses the two ranked lists with weighted Reciprocal Rank
+    Fusion: score = w_sem / (k + rank_sem) + w_kw / (k + rank_kw). RRF uses
+    ranks only, so cosine similarity (0..1) and BM25 (unbounded) never have to
+    be put on the same scale.
+
+    `min_score` is a floor on cosine similarity for semantic candidates; it does
+    not apply to keyword candidates or to the fused score.
+    """
+
     def __init__(
         self,
         limit: int = 5,
-        hybrid_weight: float = 0.7,
-        keyword_weight: float = 0.3,
+        hybrid_weight: float = 1.0,
+        keyword_weight: float = 1.0,
         min_score: float = 0.0,
+        mode: RetrievalMode = "hybrid",
+        candidate_multiplier: int = 4,
+        rrf_k: int = RRF_K,
     ) -> None:
+        if mode not in ("hybrid", "semantic", "keyword"):
+            raise ValueError(f"Unknown retrieval mode: {mode}")
+
         self.limit = limit
         self.hybrid_weight = hybrid_weight
         self.keyword_weight = keyword_weight
         self.min_score = min_score
+        self.mode = mode
+        self.candidate_multiplier = candidate_multiplier
+        self.rrf_k = rrf_k
         self.client = get_client()
 
-    def _normalize_keyword_score(self, score: float | None) -> float:
-        if score is None:
-            return 0.0
+    @property
+    def candidate_limit(self) -> int:
+        return max(self.limit * self.candidate_multiplier, self.limit)
 
-        value = float(score)
-        return max(value, 0.0)
-
-    def _build_chunk(
-        self,
-        content: str,
-        source: str,
-        title: str,
-        heading: str | None,
-        metadata: dict[str, Any],
-        score: float,
-    ) -> RetrievedChunk:
-        return RetrievedChunk(
-            score=float(score),
-            content=content,
-            source=source,
-            title=title,
-            heading=heading,
-            metadata=metadata,
+    def _semantic_candidates(self, query: str) -> list[dict[str, Any]]:
+        results = search(
+            self.client,
+            embed_query(query),
+            limit=self.candidate_limit,
         )
 
-    def _identity(
-        self,
-        content: str,
-        source: str,
-        title: str,
-        heading: str | None,
-    ) -> str:
-        raw = f"{source}|{title}|{heading or ''}|{content}"
-        return raw.strip()
+        candidates = []
+        for result in results:
+            score = float(result.score)
+            if score < self.min_score:
+                continue
+
+            payload = dict(result.payload or {})
+            payload["score"] = score
+            candidates.append(payload)
+
+        return candidates
+
+    def _keyword_candidates(self, query: str) -> list[dict[str, Any]]:
+        return keyword_search(query, limit=self.candidate_limit)
 
     def retrieve(
         self,
         query: str,
     ) -> list[RetrievedChunk]:
-        query_vector = embed_query(query)
+        semantic = self._semantic_candidates(query) if self.mode in ("hybrid", "semantic") else []
+        keyword = self._keyword_candidates(query) if self.mode in ("hybrid", "keyword") else []
 
-        semantic_results = search(
-            self.client,
-            query_vector,
-            limit=max(self.limit * 3, self.limit),
-        )
+        fused: dict[str, dict[str, Any]] = {}
 
-        keyword_results = keyword_search(
-            query,
-            limit=max(self.limit * 3, self.limit),
-        )
-
-        keyword_by_identity: dict[str, float] = {
-            self._identity(
-                str(item.get("content", "")),
-                str(item.get("source", "")),
-                str(item.get("title", "")),
-                item.get("heading"),
-            ): self._normalize_keyword_score(item.get("score"))
-            for item in keyword_results
-        }
-
-        fused: dict[str, tuple[RetrievedChunk, float]] = {}
-
-        for result in semantic_results:
-            payload = result.payload or {}
-            content = str(payload.get("content", ""))
-            source = str(payload.get("source", ""))
-            title = str(payload.get("title", ""))
-            heading = payload.get("heading")
-            identity = self._identity(content, source, title, heading)
-            semantic_score = float(result.score)
-            keyword_score = keyword_by_identity.get(identity, 0.0)
-
-            if keyword_score > 0:
-                combined_score = (
-                    semantic_score * self.hybrid_weight
-                    + keyword_score * self.keyword_weight
+        for weight, kind, items in (
+            (self.hybrid_weight, "semantic", semantic),
+            (self.keyword_weight, "keyword", keyword),
+        ):
+            for rank, item in enumerate(items, start=1):
+                key = _identity(item)
+                entry = fused.setdefault(
+                    key,
+                    {"item": item, "score": 0.0, "semantic": None, "keyword": None},
                 )
+                entry["score"] += weight / (self.rrf_k + rank)
+                entry[kind] = float(item.get("score", 0.0))
+
+        if self.mode == "semantic":
+            ranked = sorted(fused.values(), key=lambda e: e["semantic"], reverse=True)
+        elif self.mode == "keyword":
+            ranked = sorted(fused.values(), key=lambda e: e["keyword"], reverse=True)
+        else:
+            ranked = sorted(fused.values(), key=lambda e: e["score"], reverse=True)
+
+        chunks = []
+        for entry in ranked[: self.limit]:
+            item = entry["item"]
+            if self.mode == "semantic":
+                score = entry["semantic"]
+            elif self.mode == "keyword":
+                score = entry["keyword"]
             else:
-                combined_score = semantic_score
+                score = entry["score"]
 
-            if combined_score < self.min_score:
-                continue
-
-            chunk = self._build_chunk(
-                content=content,
-                source=source,
-                title=title,
-                heading=heading,
-                metadata=payload.get("metadata", {}),
-                score=combined_score,
+            chunks.append(
+                RetrievedChunk(
+                    score=float(score),
+                    content=str(item.get("content", "")),
+                    source=str(item.get("source", "")),
+                    title=str(item.get("title", "")),
+                    heading=item.get("heading") or None,
+                    metadata=item.get("metadata") or {},
+                    chunk_id=item.get("chunk_id"),
+                    semantic_score=entry["semantic"],
+                    keyword_score=entry["keyword"],
+                )
             )
-            fused[identity] = (chunk, combined_score)
-
-        for item in keyword_results:
-            content = str(item.get("content", ""))
-            source = str(item.get("source", ""))
-            title = str(item.get("title", ""))
-            heading = item.get("heading")
-            identity = self._identity(content, source, title, heading)
-            if identity in fused:
-                continue
-
-            keyword_score = self._normalize_keyword_score(item.get("score"))
-            combined_score = keyword_score * self.keyword_weight
-
-            if combined_score < self.min_score:
-                continue
-
-            chunk = self._build_chunk(
-                content=content,
-                source=source,
-                title=title,
-                heading=heading,
-                metadata=item.get("metadata", {}),
-                score=combined_score,
-            )
-            fused[identity] = (chunk, combined_score)
-
-        chunks = [chunk for chunk, _ in sorted(
-            fused.values(),
-            key=lambda pair: pair[1],
-            reverse=True,
-        )][: self.limit]
 
         return chunks
