@@ -1,0 +1,409 @@
+# Retrieval golden set for Dylxn Assistant.
+#
+# Written by reading the Markdown in knowledge/, not by querying the system.
+# A retrieved chunk is relevant when its source file matches `file` (relative to
+# knowledge/) and its section heading starts with `heading` (case-insensitive).
+# `style` is "paraphrase" when the question avoids the section's own wording, and
+# "keyword" when it names the exact term (product, parameter, acronym) the section uses.
+# `lang` is the question language; the knowledge base is Vietnamese with English terms.
+
+
+questions:
+  # --- AI 01: LLM fundamentals ---------------------------------------------
+  - id: q01
+    question: Why does a language model see text as a sequence of integer IDs instead of words?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/01-llm-fundamentals.md", heading: "Tokenization in LLMs"}
+  - id: q02
+    question: Tăng temperature thì việc chọn token tiếp theo thay đổi thế nào?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/01-llm-fundamentals.md", heading: "Temperature in Generative AI"}
+  - id: q03
+    question: Vì sao model lại bịa ra tên cột hoặc trích dẫn không tồn tại?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/01-llm-fundamentals.md", heading: "AI Hallucination"}
+  - id: q04
+    question: If a model accepts a very long prompt, do we still need retrieval?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/01-llm-fundamentals.md", heading: "AI Context Window"}
+
+  # --- AI 02: prompting, reasoning, context ---------------------------------
+  - id: q05
+    question: How does DSPy use signatures and modules instead of hand-written prompts?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/02-prompting-reasoning-and-context.md", heading: "DSPy"}
+  - id: q06
+    question: Làm sao trả lại câu trả lời đã lưu khi người dùng hỏi một câu khác chữ nhưng cùng nghĩa?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/02-prompting-reasoning-and-context.md", heading: "Semantic Caching"}
+  - id: q07
+    question: How can simple questions go to a cheap model and hard ones to a stronger model?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/02-prompting-reasoning-and-context.md", heading: "LLM Routing"}
+  - id: q08
+    question: Kỹ thuật bắt LLM viết ra các bước suy luận trung gian trước khi đưa đáp án là gì?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/02-prompting-reasoning-and-context.md", heading: "Chain of Thought"}
+  - id: q09
+    question: What should a system prompt contain to get a stable, correctly formatted answer?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/02-prompting-reasoning-and-context.md", heading: "Prompt Engineering"}
+
+  # --- AI 03: embeddings and vector search ----------------------------------
+  - id: q10
+    question: Cosine similarity, dot product hay Euclidean distance, khi nào dùng cái nào?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/03-embeddings-and-vector-search.md", heading: "Vector Similarity Metrics"}
+  - id: q11
+    question: What do the HNSW parameters M and ef_search control?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/03-embeddings-and-vector-search.md", heading: "Vector Search Indexes"}
+  - id: q12
+    question: Tìm một đoạn văn theo ý nghĩa dù câu hỏi không dùng cùng từ khoá thì hoạt động ra sao?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/03-embeddings-and-vector-search.md", heading: "Semantic Search"}
+  - id: q13
+    question: How many dimensions does multilingual-e5-small produce, and how is the model trained?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/03-embeddings-and-vector-search.md", heading: "Embeddings"}
+  - id: q14
+    question: How much storage do millions of float32 vectors need, and how are they versioned next to source records?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/03-embeddings-and-vector-search.md", heading: "Vector Embeddings"}
+
+  # --- AI 04: vector databases ----------------------------------------------
+  - id: q15
+    question: Trong Qdrant, một point gồm những gì và collection được cấu hình ra sao?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/04-vector-databases.md", heading: "Qdrant"}
+  - id: q16
+    question: Which fully managed, serverless vector database uses namespaces for multi-tenancy?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/04-vector-databases.md", heading: "Pinecone"}
+  - id: q17
+    question: Should I run a distributed vector database or do vector search directly on Iceberg tables?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/04-vector-databases.md", heading: "Milvus and the Lakehouse"}
+  - id: q18
+    question: Một hệ quản trị chuyên lưu embedding kèm metadata cung cấp những tính năng gì ngoài ANN index?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/04-vector-databases.md", heading: "Vector Database"}
+  - id: q19
+    question: Which open-source vector database written in Go stores schema-typed objects with cross-references?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/04-vector-databases.md", heading: "Weaviate"}
+  - id: q20
+    question: Chroma có những chế độ chạy nào (in-memory, persistent, client-server)?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/04-vector-databases.md", heading: "Chroma"}
+
+  # --- AI 05: RAG pipeline ----------------------------------------------------
+  - id: q21
+    question: Reciprocal Rank Fusion là gì và vì sao không cần chuẩn hoá điểm BM25 với điểm vector?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md", heading: "Hybrid Search"}
+  - id: q22
+    question: What is the difference between a bi-encoder and a cross-encoder when re-scoring candidates?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md", heading: "Re-ranking Models"}
+  - id: q23
+    question: What goes wrong when document pieces are too large or too small before embedding?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md", heading: "Chunking Strategies"}
+  - id: q24
+    question: Lưu các chunk thành bảng silver trong Iceberg để có version và lineage thì thiết kế bảng thế nào?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md", heading: "Chunking for RAG: Storing Chunks"}
+  - id: q25
+    question: Why fetch documents at question time instead of fine-tuning the model on internal docs?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md", heading: "Retrieval-Augmented Generation"}
+
+  # --- AI 06: agents and tool calling -----------------------------------------
+  - id: q26
+    question: In ReAct, how are Thought, Action and Observation interleaved?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/06-agents-and-tool-calling.md", heading: "ReAct Framework"}
+  - id: q27
+    question: Mô tả một function bằng JSON Schema để model gọi qua Ollama /api/chat như thế nào?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/06-agents-and-tool-calling.md", heading: "AI Agent Tool Use"}
+  - id: q28
+    question: Does the model execute an external function itself, or does the application run it?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/06-agents-and-tool-calling.md", heading: "Tool Calling"}
+      - {file: "AI Engineering - LLM, RAG & Agents/06-agents-and-tool-calling.md", heading: "AI Agent Tool Use"}
+  - id: q29
+    question: Agent tự chủ cao, tự phân rã mục tiêu và có memory bền khác agent hỏi-đáp ở điểm nào?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/06-agents-and-tool-calling.md", heading: "Autonomous Agents"}
+  - id: q30
+    question: Which part of an agent system plans the steps, picks tools and judges the results?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/06-agents-and-tool-calling.md", heading: "Reasoning Engine"}
+
+  # --- AI 07: multi-agent and frameworks --------------------------------------
+  - id: q31
+    question: Which framework focuses on ingesting, parsing and indexing your own data for LLM queries?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/07-multi-agent-and-frameworks.md", heading: "LlamaIndex"}
+  - id: q32
+    question: Điều phối nhiều agent theo kiểu planner, sql agent, validator rồi writer thì có những pattern nào?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/07-multi-agent-and-frameworks.md", heading: "Multi-Agent Orchestration"}
+  - id: q33
+    question: What is the difference between a goal-driven workflow triggered on a schedule and an agent?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/07-multi-agent-and-frameworks.md", heading: "Autonomous Workflows"}
+
+  # --- AI 08: knowledge graph -------------------------------------------------
+  - id: q34
+    question: Ontology khác taxonomy ở điểm nào?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/08-knowledge-graph-ontology-taxonomy-graphrag.md", heading: "Ontology"}
+      - {file: "AI Engineering - LLM, RAG & Agents/08-knowledge-graph-ontology-taxonomy-graphrag.md", heading: "Taxonomy"}
+  - id: q35
+    question: How can retrieval follow relationships between entities instead of only finding similar passages?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/08-knowledge-graph-ontology-taxonomy-graphrag.md", heading: "GraphRAG"}
+      - {file: "AI Engineering - LLM, RAG & Agents/08-knowledge-graph-ontology-taxonomy-graphrag.md", heading: "Knowledge Graph"}
+
+  # --- AI 09 / 10 ---------------------------------------------------------------
+  - id: q36
+    question: Why does Text-to-SQL work better inside a lakehouse platform than with a bare LLM?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/09-agentic-analytics-and-lakehouse.md", heading: "Text-to-SQL"}
+  - id: q37
+    question: Lakehouse được thiết kế để AI agent là người dùng chính là gì?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/09-agentic-analytics-and-lakehouse.md", heading: "Agentic Lakehouse"}
+  - id: q38
+    question: How do SEO, AEO and GEO differ?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "AI Engineering - LLM, RAG & Agents/10-geo-aeo.md", heading: "Answer Engine Optimization"}
+      - {file: "AI Engineering - LLM, RAG & Agents/10-geo-aeo.md", heading: "Generative Engine Optimization"}
+
+  # --- DM 01: foundations ---------------------------------------------------------
+  - id: q39
+    question: Grain của một bảng là gì và ví dụ về grain bị khai báo sai?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "Grain là gì"}
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "Ví dụ grain sai"}
+  - id: q40
+    question: How do transactional systems differ from analytical systems in workload and design?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "OLTP — Online Transaction Processing"}
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "OLAP — Online Analytical Processing"}
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "So sánh nhanh"}
+  - id: q41
+    question: Chia project dbt thành staging, intermediate và marts thì mỗi lớp làm gì?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "1. Staging"}
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "2. Intermediate"}
+      - {file: "Data Modeling & dbt/01-foundation-raw-to-analytical-model.md", heading: "3. Marts"}
+
+  # --- DM 02: dbt + DuckDB setup ------------------------------------------------------
+  - id: q42
+    question: dbt debug fails because the profile is wrong. How do I fix it?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/02-setup-dbt-core-duckdb.md", heading: "Lỗi 1"}
+  - id: q43
+    question: Khi nào dùng source() và khi nào dùng ref() trong dbt?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/02-setup-dbt-core-duckdb.md", heading: "1. `source()`"}
+      - {file: "Data Modeling & dbt/02-setup-dbt-core-duckdb.md", heading: "2. `ref()`"}
+  - id: q44
+    question: How do I configure profiles.yml so dbt connects to a DuckDB file?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/02-setup-dbt-core-duckdb.md", heading: "4. Cấu hình DuckDB profile"}
+
+  # --- DM 03: dimensional modeling ------------------------------------------------------
+  - id: q45
+    question: Fact table theo dõi một quy trình qua nhiều mốc thời gian, cập nhật dần mỗi khi qua một bước, gọi là gì?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "Loại 3: Accumulating Snapshot Fact"}
+  - id: q46
+    question: Revenue doubles after joining orders to order items. How do I avoid it?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "9.1. Ví dụ lỗi"}
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "9.2. Nguyên nhân"}
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "Cách 2: Aggregate trước khi join"}
+  - id: q47
+    question: Một bảng ngày dùng nhiều lần với vai trò ngày đặt hàng và ngày giao hàng là loại dimension gì?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "Loại 6: Role-Playing Dimension"}
+  - id: q48
+    question: Which measures can be summed across some dimensions but not across time, like an account balance?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "Semi-additive measure"}
+  - id: q49
+    question: What is a junk dimension used for?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "Loại 5: Junk Dimension"}
+  - id: q50
+    question: Mã đơn hàng nằm trong fact table mà không có bảng dimension riêng thì gọi là gì?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "Loại 4: Degenerate Dimension"}
+
+  # --- DM 04-09 ---------------------------------------------------------------------------
+  - id: q51
+    question: How do I keep full history of customer attribute changes with dbt snapshot?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/04-slowly-changing-dimensions-scd.md", heading: "Type 2 SCD với dbt snapshot"}
+      - {file: "Data Modeling & dbt/03-dimensional-modeling-deep-dive.md", heading: "Loại 3: Slowly Changing Dimension Type 2"}
+  - id: q52
+    question: Giữ giá trị trước đó của một thuộc tính trong một cột riêng là kiểu SCD nào?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/04-slowly-changing-dimensions-scd.md", heading: "Type 3 SCD"}
+  - id: q53
+    question: How do I generate a surrogate key in dbt or DuckDB?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/05-keys-normalization-snowflake-schema.md", heading: "Surrogate Key"}
+  - id: q54
+    question: Snowflake schema khác star schema thế nào?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/05-keys-normalization-snowflake-schema.md", heading: "Snowflake Schema"}
+  - id: q55
+    question: Why are cardinality and grain often confused?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/05-keys-normalization-snowflake-schema.md", heading: "Cardinality"}
+  - id: q56
+    question: Load first and transform inside the warehouse, or transform before loading — which and when?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/06-etl-elt-analytics-engineering.md", heading: "ETL vs ELT"}
+  - id: q57
+    question: Analytics engineer làm gì, khác data engineer và data analyst ra sao?
+    lang: vi
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/06-etl-elt-analytics-engineering.md", heading: "Analytics Engineering là gì"}
+  - id: q58
+    question: Cloud data warehouse versus open lakehouse — what about storage format and vendor lock-in?
+    lang: en
+    style: keyword
+    relevant:
+      - {file: "Data Modeling & dbt/07-data-warehousing-cloud-platforms.md", heading: "Cloud Data Warehouse vs Open Lakehouse"}
+  - id: q59
+    question: Dữ liệu cảm biến theo thời gian nên lưu ở database chuyên dụng hay bảng Iceberg?
+    lang: vi
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/08-database-types-rdbms-nosql-graph-timeseries.md", heading: "Time-Series Database"}
+  - id: q60
+    question: How do you build a single golden record for customers coming from several systems?
+    lang: en
+    style: paraphrase
+    relevant:
+      - {file: "Data Modeling & dbt/09-master-data-management.md", heading: "Master Data Management (MDM) là gì"}
