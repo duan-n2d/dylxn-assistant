@@ -6,7 +6,6 @@ from de_assistant.llm.factory import get_llm_client
 from de_assistant.rag import RAGService
 from de_assistant.retrieval.retriever import Retriever
 
-
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
@@ -38,6 +37,7 @@ rag = RAGService(
 # Request / Response models
 # ---------------------------------------------------------------------------
 
+
 class AskRequest(BaseModel):
     question: str
 
@@ -58,6 +58,7 @@ class AskResponse(BaseModel):
 # Health
 # ---------------------------------------------------------------------------
 
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {
@@ -68,6 +69,7 @@ def health() -> dict[str, str]:
 # ---------------------------------------------------------------------------
 # RAG
 # ---------------------------------------------------------------------------
+
 
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest) -> AskResponse:

@@ -4,9 +4,7 @@ from de_assistant.retrieval.retriever import Retriever
 
 
 def main() -> None:
-    question = (
-        "What is the difference between OLTP and OLAP?"
-    )
+    question = "What is the difference between OLTP and OLAP?"
 
     retriever = Retriever(limit=5)
 
@@ -35,11 +33,7 @@ def main() -> None:
         response.sources,
         start=1,
     ):
-        print(
-            f"[{index}] "
-            f"{source.title} → "
-            f"{source.heading}"
-        )
+        print(f"[{index}] {source.title} → {source.heading}")
 
 
 if __name__ == "__main__":

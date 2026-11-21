@@ -1,7 +1,5 @@
 from collections.abc import Iterator
 
-from de_assistant.llm.client import LLMClient
-
 
 class MockLLM:
     """
@@ -17,9 +15,7 @@ class MockLLM:
         system: str | None = None,
     ) -> str:
         return (
-            "This is a mock response. "
-            "The RAG pipeline successfully generated "
-            "a prompt for the LLM."
+            "This is a mock response. The RAG pipeline successfully generated a prompt for the LLM."
         )
 
     def stream_generate(

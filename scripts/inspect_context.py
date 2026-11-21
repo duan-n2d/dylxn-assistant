@@ -25,11 +25,7 @@ def main() -> None:
         context.sources,
         start=1,
     ):
-        print(
-            f"[{index}] "
-            f"{source.title} → "
-            f"{source.heading}"
-        )
+        print(f"[{index}] {source.title} → {source.heading}")
 
 
 if __name__ == "__main__":

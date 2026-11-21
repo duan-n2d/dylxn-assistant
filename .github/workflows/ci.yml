@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (CPU-only torch, no model download)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e . --group dev
+      - run: ruff check .
+      - run: ruff format --check src tests scripts
+      # Embedding-model tests are skipped unless DYLXN_RUN_MODEL_TESTS=1.
+      # Retrieval tests use mocks and a temporary SQLite FTS5 index.
+      - run: pytest -q

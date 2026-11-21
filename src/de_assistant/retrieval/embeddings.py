@@ -2,7 +2,6 @@ from functools import lru_cache
 
 from sentence_transformers import SentenceTransformer
 
-
 DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 
 
@@ -19,10 +18,7 @@ def embed_documents(
 ) -> list[list[float]]:
     model = get_embedding_model(model_name)
 
-    passages = [
-        f"passage: {text}"
-        for text in texts
-    ]
+    passages = [f"passage: {text}" for text in texts]
 
     embeddings = model.encode(
         passages,

@@ -7,12 +7,10 @@ class LLMClient(Protocol):
         self,
         prompt: str,
         system: str | None = None,
-    ) -> str:
-        ...
+    ) -> str: ...
 
     def stream_generate(
         self,
         prompt: str,
         system: str | None = None,
-    ) -> Iterator[str]:
-        ...
+    ) -> Iterator[str]: ...

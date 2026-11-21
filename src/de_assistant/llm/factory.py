@@ -25,7 +25,4 @@ def get_llm_client(
             num_predict=settings.ollama_num_predict,
         )
 
-    raise ValueError(
-        f"Unsupported LLM provider: {provider_name}. "
-        "Expected 'mock' or 'ollama'."
-    )
+    raise ValueError(f"Unsupported LLM provider: {provider_name}. Expected 'mock' or 'ollama'.")

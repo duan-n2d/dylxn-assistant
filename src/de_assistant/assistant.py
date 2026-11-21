@@ -52,9 +52,7 @@ class AssistantService:
         if not self.history:
             return "No conversation history yet."
 
-        return "\n".join(
-            f"{turn.role}: {turn.message}" for turn in self.history
-        )
+        return "\n".join(f"{turn.role}: {turn.message}" for turn in self.history)
 
 
 def build_citation_text(

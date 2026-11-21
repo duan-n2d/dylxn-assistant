@@ -26,10 +26,7 @@ def main() -> None:
     print("\nChunk size:")
     print(f"  Min: {min(len(c.content) for c in chunks)}")
     print(f"  Max: {max(len(c.content) for c in chunks)}")
-    print(
-        f"  Avg: "
-        f"{sum(len(c.content) for c in chunks) / len(chunks):.0f}"
-    )
+    print(f"  Avg: {sum(len(c.content) for c in chunks) / len(chunks):.0f}")
 
     print("\nChunks by source:")
 

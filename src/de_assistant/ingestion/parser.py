@@ -1,8 +1,8 @@
 from pathlib import Path
 from typing import Any
 
-from markdown_it import MarkdownIt
 import yaml
+from markdown_it import MarkdownIt
 
 from de_assistant.ingestion.models import Document
 
@@ -126,13 +126,9 @@ def parse_markdown(path: Path) -> list[Document]:
             language = token.info.strip()
 
             if language:
-                current_content.append(
-                    f"```{language}\n{code}\n```"
-                )
+                current_content.append(f"```{language}\n{code}\n```")
             else:
-                current_content.append(
-                    f"```\n{code}\n```"
-                )
+                current_content.append(f"```\n{code}\n```")
 
             continue
 
@@ -140,9 +136,7 @@ def parse_markdown(path: Path) -> list[Document]:
         # Indented code block
         # ---------------------------------------------------------
         if token.type == "code_block":
-            current_content.append(
-                f"```\n{token.content.rstrip()}\n```"
-            )
+            current_content.append(f"```\n{token.content.rstrip()}\n```")
 
             continue
 

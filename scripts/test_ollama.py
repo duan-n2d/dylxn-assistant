@@ -4,9 +4,7 @@ from de_assistant.llm.ollama import OllamaLLM
 def main() -> None:
     llm = OllamaLLM()
 
-    answer = llm.generate(
-        prompt="Explain OLTP vs OLAP in 3 sentences."
-    )
+    answer = llm.generate(prompt="Explain OLTP vs OLAP in 3 sentences.")
 
     print("=" * 80)
     print("OLLAMA TEST")

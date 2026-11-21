@@ -1,7 +1,7 @@
 [project]
 name = "dylxn-assistant"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local-first RAG assistant for data engineering knowledge: E5, Qdrant, SQLite FTS5 hybrid retrieval, FastAPI, Ollama"
 readme = "README.md"
 authors = [
     { name = "Duan Nguyen", email = "95265668+duan-n2d@users.noreply.github.com" }
@@ -27,3 +27,16 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.16.7",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# Explicit selection so newer ruff releases with different defaults don't change CI results.
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+# AssistantMode(str, Enum) -> StrEnum changes str() output; not worth a behaviour change here.
+ignore = ["UP042"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

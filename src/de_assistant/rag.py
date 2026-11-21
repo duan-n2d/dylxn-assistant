@@ -34,13 +34,9 @@ class RAGService:
         self,
         question: str,
     ) -> RAGResponse:
-        chunks = self.retriever.retrieve(
-            question
-        )
+        chunks = self.retriever.retrieve(question)
 
-        context: Context = build_context(
-            chunks
-        )
+        context: Context = build_context(chunks)
 
         prompt = build_user_prompt(
             question=question,

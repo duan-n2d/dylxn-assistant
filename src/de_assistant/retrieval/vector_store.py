@@ -7,7 +7,6 @@ from qdrant_client.models import Distance, PointStruct, VectorParams
 
 from de_assistant.ingestion.chunker import Chunk
 
-
 DEFAULT_COLLECTION = "knowledge"
 DEFAULT_VECTOR_SIZE = 384
 DEFAULT_STORAGE_PATH = Path("data/qdrant")
@@ -19,9 +18,7 @@ def make_point_id(chunk_id: str) -> str:
     """
     digest = hashlib.sha256(chunk_id.encode("utf-8")).hexdigest()
 
-    return str(
-        uuid.UUID(digest[:32])
-    )
+    return str(uuid.UUID(digest[:32]))
 
 
 def get_client(
@@ -50,10 +47,7 @@ def create_collection(
     """
     collections = client.get_collections()
 
-    existing_names = {
-        collection.name
-        for collection in collections.collections
-    }
+    existing_names = {collection.name for collection in collections.collections}
 
     if collection_name in existing_names:
         return
@@ -77,9 +71,7 @@ def upsert_chunks(
     Store chunk vectors and retrieval metadata in Qdrant.
     """
     if len(chunks) != len(embeddings):
-        raise ValueError(
-            "Number of chunks must match number of embeddings."
-        )
+        raise ValueError("Number of chunks must match number of embeddings.")
 
     points = []
 

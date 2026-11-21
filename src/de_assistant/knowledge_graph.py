@@ -6,9 +6,7 @@ from collections import defaultdict
 class KnowledgeGraph:
     def __init__(self) -> None:
         self.entities: dict[str, str] = {}
-        self.relations: dict[str, dict[str, set[str]]] = defaultdict(
-            lambda: defaultdict(set)
-        )
+        self.relations: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
 
     def add_entity(self, name: str, kind: str) -> None:
         self.entities[name] = kind
@@ -41,10 +39,7 @@ class KnowledgeGraph:
         return {
             "entities": dict(self.entities),
             "relations": {
-                source: {
-                    relation: sorted(targets)
-                    for relation, targets in rel_map.items()
-                }
+                source: {relation: sorted(targets) for relation, targets in rel_map.items()}
                 for source, rel_map in self.relations.items()
             },
         }

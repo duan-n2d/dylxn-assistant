@@ -23,9 +23,7 @@ def main() -> None:
     documents = []
 
     for path in files:
-        documents.extend(
-            parse_markdown(path)
-        )
+        documents.extend(parse_markdown(path))
 
     print(f"Markdown files : {len(files)}")
     print(f"Documents      : {len(documents)}")
@@ -42,13 +40,9 @@ def main() -> None:
     # ---------------------------------------------------------
     print("\nGenerating embeddings...")
 
-    embeddings = embed_documents(
-        [chunk.content for chunk in chunks]
-    )
+    embeddings = embed_documents([chunk.content for chunk in chunks])
 
-    print(
-        f"Embedding dimension: {len(embeddings[0])}"
-    )
+    print(f"Embedding dimension: {len(embeddings[0])}")
 
     # ---------------------------------------------------------
     # Qdrant

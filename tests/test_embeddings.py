@@ -1,4 +1,8 @@
+import pytest
+
 from de_assistant.retrieval.embeddings import embed_documents, embed_query
+
+pytestmark = pytest.mark.requires_model
 
 
 def test_embed_documents() -> None:
