@@ -218,13 +218,16 @@ def report() -> None:
         f"- **Index:** {latest['n_chunks']} chunks from `knowledge/`, embeddings `{latest['embedding_model']}`.",
         "- **Metrics:** hit@k (at least one relevant chunk in the top k), recall@k (share of relevant sections "
         "covered), MRR@10, and file hit@5 (only the file has to match). Latency is the median per query on a "
-        "laptop CPU, model already loaded.",
+        "laptop CPU with the model loaded; other jobs shared the CPU, so treat it as an order of magnitude.",
         "",
         "## Results",
         "",
         *main_table(runs),
         "",
         *(f"- `{r['label']}`: commit `{r['git']}`, run {r['run_at']}." for r in runs),
+        "",
+        "`+dirty` marks a run made from a working tree with uncommitted changes (the harness or the fix "
+        "being measured). Each fix was committed right after its run; `git log` shows the order.",
         "",
         f"- {paired(latest, 'hybrid', 'semantic')}",
         f"- {paired(latest, 'hybrid', 'keyword')}",
@@ -241,8 +244,9 @@ def report() -> None:
         "",
         "## Limits",
         "",
-        "- One author wrote both the knowledge base and the golden set, so questions may lean on the author's own "
-        "phrasing. Paraphrase questions are there to reduce that, not remove it.",
+        "- The golden set was written from the knowledge base and has not been checked by an "
+        "independent annotator, so questions may echo the documents' wording. Paraphrase questions "
+        "reduce that bias, not remove it.",
         f"- {latest['n_questions']} questions: one question is {100 / latest['n_questions']:.1f} points of hit@k. "
         "Differences of a few points are noise.",
         "- Fusion weights are the RRF defaults (equal weights, k=60). They were not tuned on this set, so the "
@@ -260,12 +264,18 @@ def report() -> None:
         "| Run | Mode | hit@5 | recall@5 | MRR@10 |",
         "|---|---|---|---|---|",
     ]
-    for run_ in runs:
+    shown = runs if len(runs) <= 2 else [runs[0], runs[-1]]
+    for run_ in shown:
         for mode in MODES:
             m = run_["modes"][mode]["summary"]
             block.append(
                 f"| {run_['label']} | {mode} | {pct(m['hit@5'])} | {pct(m['recall@5'])} | {m['mrr@10']:.3f} |"
             )
+    if len(runs) > 2:
+        block.append("")
+        block.append(
+            "Intermediate runs (one fix at a time) are in [docs/evaluation.md](docs/evaluation.md)."
+        )
     block.append("<!-- RESULTS:END -->")
 
     readme = README.read_text(encoding="utf-8")

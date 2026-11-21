@@ -1,936 +1,128 @@
 # Dylxn Assistant
 
-A local-first **Data Engineering Assistant** built with Python, RAG, vector search, and pluggable LLM backends.
+[![ci](https://github.com/duan-n2d/dylxn-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/duan-n2d/dylxn-assistant/actions/workflows/ci.yml)
 
-The project is designed to become a personal knowledge assistant for Data Engineering topics such as:
+A local-first RAG assistant over a Markdown knowledge base on data engineering and AI engineering:
+multilingual E5 embeddings in Qdrant, BM25 in SQLite FTS5, Reciprocal Rank Fusion, FastAPI, and a
+pluggable LLM (Ollama or a mock). Nothing leaves the laptop and nothing needs an API key.
 
-- Data Modeling
-- SQL
-- Databases
-- Data Warehousing
-- dbt
-- Streaming
-- Cloud Data Platforms
-- Data Engineering Architecture
-- Data Engineering Interviews
+## Problem
 
-The knowledge base is maintained as Markdown files, making it easy to version, review, edit, and rebuild the search index.
+The knowledge base is written in Vietnamese with English technical terms (`HNSW`, `dbt snapshot`,
+`profiles.yml`, `DSPy`). Questions arrive in both languages. Embedding search handles paraphrases
+("revenue doubles after a join") but can miss exact terms; keyword search finds exact terms but
+misses paraphrases. The assistant needs both, and a way to show with numbers which retrieval setup
+actually finds the right section.
 
----
+## Results
+
+<!-- RESULTS:START -->
+Retrieval on 60 hand-written questions (Vietnamese and English) over 281 chunks. Full method and breakdowns: [docs/evaluation.md](docs/evaluation.md).
+
+| Run | Mode | hit@5 | recall@5 | MRR@10 |
+|---|---|---|---|---|
+| before_fix | semantic | 80.0% | 79.2% | 0.662 |
+| before_fix | keyword | 0.0% | 0.0% | 0.000 |
+| before_fix | hybrid | 80.0% | 79.2% | 0.662 |
+| chunk_id_fix | semantic | 78.3% | 77.5% | 0.660 |
+| chunk_id_fix | keyword | 78.3% | 76.7% | 0.707 |
+| chunk_id_fix | hybrid | 90.0% | 88.3% | 0.802 |
+
+Intermediate runs (one fix at a time) are in [docs/evaluation.md](docs/evaluation.md).
+<!-- RESULTS:END -->
+
+`before_fix` is the original code; `chunk_id_fix` is the current code. Two bugs were fixed between
+them:
+
+1. **The keyword path contributed nothing.** SQLite's `bm25()` returns negative scores (more
+   negative is better) and the fusion code clamped them to 0. It also AND-ed every question word,
+   so most questions matched no chunk. Keyword search now OR-s the terms and flips the BM25 sign,
+   and hybrid mode fuses by rank with RRF, so cosine similarity (0 to 1) and BM25 (unbounded) never
+   share a scale. On the same index: hybrid hit@5 80.0% → 91.7%, MRR 0.662 → 0.806.
+2. **Repeated headings overwrote each other.** Four "Grain" sections in one file shared a chunk id,
+   so the vector index held 278 of 281 chunks. Ids are now unique; restoring those sections cost
+   one question in hit@5 (91.7% → 90.0%), because they now compete for a grain-related question.
 
 ## Architecture
 
-Current architecture:
+```mermaid
+flowchart LR
+    MD[("knowledge/*.md<br/>source of truth")] --> P[Parser<br/>section per heading]
+    P --> C[Chunker<br/>≤1,800 chars]
+    C --> E[E5 multilingual-small<br/>384-dim]
+    E --> Q[("Qdrant<br/>local, cosine")]
+    C --> F[("SQLite FTS5<br/>BM25")]
 
-```text
-                    Markdown Knowledge
-                           │
-                           ▼
-                    Loader / Parser
-                           │
-                           ▼
-                        Chunker
-                           │
-                           ▼
-                    E5 Embeddings
-                           │
-                           ▼
-                        Qdrant
-                           │
-                           ▼
-                       Retriever
-                           │
-                           ▼
-                      RAG Service
-                           │
-                    ┌──────┴──────┐
-                    │             │
-                 Context       LLM Client
-                                  │
-                           ┌──────┴──────┐
-                           │             │
-                        MockLLM      OllamaLLM
-                           │             │
-                           └──────┬──────┘
-                                  │
-                                  ▼
-                              FastAPI
-                                  │
-                                  ▼
-                              /ask API
+    U[Question] --> R{Retriever<br/>semantic · keyword · hybrid}
+    Q --> R
+    F --> R
+    R -- "RRF top-k" --> CB[Context builder<br/>citations, 12k chars]
+    CB --> L[LLMClient<br/>Ollama or Mock]
+    L --> API[FastAPI /ask<br/>answer + sources]
+
+    G[("eval/golden_set.yaml<br/>60 questions")] -.-> EV[eval_retrieval.py<br/>hit@k · recall@k · MRR]
+    R -.-> EV
 ```
 
-### Planned architecture
+## Quickstart
 
-```text
-Markdown
-   │
-   ▼
-Ingestion
-   │
-   ├── Parser
-   ├── Chunker
-   └── Metadata
-   │
-   ▼
-Retrieval Layer
-   │
-   ├── Vector Search ────── Qdrant
-   │
-   ├── Keyword Search ───── SQLite FTS5
-   │
-   └── Reranker (optional)
-   │
-   ▼
-RAG
-   │
-   ├── Context Builder
-   ├── Prompt Builder
-   └── Citation
-   │
-   ▼
-LLM
-   │
-   └── Ollama / other local backend
-   │
-   ▼
-FastAPI
-   │
-   ▼
-Streamlit UI / MCP
-```
-
----
-
-## Features
-
-### Current
-
-* Markdown knowledge ingestion
-* YAML frontmatter parsing
-* Markdown heading-aware parsing
-* Semantic chunking
-* Local embedding generation
-* `multilingual-e5-small` embeddings
-* Persistent local Qdrant vector database
-* SQLite FTS5 keyword index (built alongside Qdrant by `build_index.py`)
-* RAG context construction
-* Source metadata and retrieval scores
-* Pluggable LLM interface
-* Mock LLM for development
-* Ollama LLM client
-* LLM factory with provider selection
-* Configurable provider via settings
-* Streaming generation support in the LLM interface
-* FastAPI API
-* `/health` endpoint
-* `/ask` endpoint
-* Assistant mode scaffold with conversation history and citations
-* Streamlit UI starter shell
-* MCP server starter shell
-* Knowledge graph starter model
-* Automated tests
-
-### Status / known gaps
-
-* **Retrieval is effectively semantic-only today.** The retriever queries both Qdrant and the SQLite FTS5 index and has weighted score fusion code, but the keyword path does not contribute yet:
-  * SQLite `bm25()` returns negative scores (more negative = better match), and `_normalize_keyword_score` clamps them to `0`, so keyword scores never affect ranking. Keyword-only matches are appended with a score of `0`.
-  * `keyword_search` quotes every query term and joins them with spaces, which FTS5 treats as AND, so most natural-language questions match nothing.
-  * Fixing the keyword path (score normalization + OR/prefix matching) is in progress.
-* **No threshold filtering in practice.** `Retriever` accepts `min_score`, but it defaults to `0.0` and is not set by the API or scripts.
-
-### Scaffolds (not wired into the API yet)
-
-These modules exist and are covered by unit tests, but nothing in the API or scripts uses them:
-
-* `assistant.py` — `AssistantService` with in-memory conversation history, mode enum (ask / learn / compare / design / interview), prompt and citation helpers
-* `mcp/server.py` — `MCPServer` is a plain dataclass that holds a list of named tools; it does not use the MCP SDK and registers no tools
-* `knowledge_graph.py` — `KnowledgeGraph` is an in-memory entity/relation dictionary
-* `ui/streamlit_app.py` — a Streamlit page that only echoes the question back; `streamlit` is not listed in `pyproject.toml`, so install it separately to try it
-
-### Planned
-
-* Reranking layer
-* Retrieval evaluation dataset and RAG metrics
-* Advanced conversation memory persistence
-* More polished citation rendering
-* Richer Streamlit experience
-* Full MCP tool surface
-* Graph-aware retrieval and entity extraction
-* Dedicated learning / interview workflows
-
----
-
-## Tech Stack
-
-| Component       | Technology                       |
-| --------------- | -------------------------------- |
-| Language        | Python 3.12                      |
-| Package manager | uv                               |
-| API             | FastAPI                          |
-| Server          | Uvicorn                          |
-| Embeddings      | `intfloat/multilingual-e5-small` |
-| Vector database | Qdrant                           |
-| Markdown parser | markdown-it-py                   |
-| Configuration   | pydantic-settings                |
-| HTTP client     | HTTPX                            |
-| LLM             | Ollama / MockLLM                 |
-| Testing         | pytest                           |
-| Linting         | Ruff                             |
-
----
-
-## Project Structure
-
-```text
-dylxn-assistant/
-│
-├── knowledge/
-│   └── Data Modeling & dbt/
-│       ├── 01-foundation-raw-to-analytical-model.md
-│       ├── 02-setup-dbt-core-duckdb.md
-│       ├── 03-dimensional-modeling-deep-dive.md
-│       ├── Portfolio Projects/
-│       │   └── 00-ref.md
-│       └── books.md
-│
-├── src/
-│   └── de_assistant/
-│       ├── __init__.py
-│       │
-│       ├── api/
-│       │   ├── __init__.py
-│       │   └── main.py
-│       │
-│       ├── assistant.py
-│       │
-│       ├── knowledge_graph.py
-│       │
-│       ├── ingestion/
-│       │   ├── __init__.py
-│       │   ├── loader.py
-│       │   ├── models.py
-│       │   ├── parser.py
-│       │   └── chunker.py
-│       │
-│       ├── retrieval/
-│       │   ├── __init__.py
-│       │   ├── embeddings.py
-│       │   ├── keyword_store.py
-│       │   ├── vector_store.py
-│       │   ├── retriever.py
-│       │   └── context.py
-│       │
-│       ├── llm/
-│       │   ├── __init__.py
-│       │   ├── client.py
-│       │   ├── factory.py
-│       │   ├── mock.py
-│       │   ├── ollama.py
-│       │   └── prompts.py
-│       │
-│       ├── mcp/
-│       │   ├── __init__.py
-│       │   └── server.py
-│       │
-│       ├── ui/
-│       │   ├── __init__.py
-│       │   └── streamlit_app.py
-│       │
-│       ├── config.py
-│       └── rag.py
-│
-├── scripts/
-│   ├── inspect_knowledge.py
-│   ├── inspect_parsing.py
-│   ├── inspect_chunks.py
-│   ├── inspect_embeddings.py
-│   ├── build_index.py
-│   ├── search_knowledge.py
-│   ├── inspect_context.py
-│   ├── test_rag.py
-│   └── test_ollama.py
-│
-├── tests/
-│   ├── test_context.py
-│   ├── test_embeddings.py
-│   ├── test_ingestion.py
-│   ├── test_llm_factory.py
-│   ├── test_retriever.py
-│   └── test_assistant.py
-│
-├── data/
-│   └── qdrant/
-│
-├── .env.example
-├── .gitignore
-├── pyproject.toml
-├── README.md
-└── uv.lock
-```
-
----
-
-# Getting Started
-
-## Requirements
-
-* Python 3.12+
-* `uv`
-* Git
-
-Ollama is **not required** for the current development setup because the project includes `MockLLM`.
-
----
-
-## 1. Clone the repository
+Requires Python 3.12+. With [uv](https://docs.astral.sh/uv/):
 
 ```bash
-git clone https://github.com/duan-n2d/dylxn-assistant.git
-cd dylxn-assistant
-```
-
----
-
-## 2. Install dependencies
-
-```bash
+git clone https://github.com/duan-n2d/dylxn-assistant.git && cd dylxn-assistant
 uv sync
+uv run python scripts/build_index.py          # downloads E5 once, builds Qdrant + FTS5
+uv run python scripts/search_knowledge.py     # hybrid retrieval for a sample question
+uv run uvicorn de_assistant.api.main:app --port 8000
+curl -X POST localhost:8000/ask -H "Content-Type: application/json" \
+  -d '{"question":"Snowflake schema khác star schema thế nào?"}'
 ```
 
----
+Or with pip: `python -m venv .venv`, activate it, then `pip install -e . --group dev`.
 
-## 3. Configure environment
+`LLM_PROVIDER=mock` is the default, so `/ask` returns real sources with a placeholder answer. Set
+`LLM_PROVIDER=ollama` and `OLLAMA_MODEL` in `.env` (see `.env.example`) for generated answers.
 
-Copy the example environment file:
+Reproduce the evaluation:
 
 ```bash
-cp .env.example .env
+uv run python scripts/eval_retrieval.py run --label after_fix
+uv run python scripts/eval_retrieval.py report
+uv run pytest                                 # model-free suite, same as CI
 ```
 
-Default configuration:
-
-```env
-APP_NAME=Dylxn Assistant
-APP_VERSION=0.1.0
-
-RETRIEVAL_LIMIT=5
-
-LLM_PROVIDER=mock
-
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=qwen3:4b
-```
-
-For Codespaces, keep:
-
-```env
-LLM_PROVIDER=mock
-```
-
----
-
-# Knowledge Base
-
-Knowledge is stored as Markdown.
-
-Example:
-
-```markdown
----
-title: Change Data Capture
-type: concept
-domain: data-engineering
-tags:
-  - cdc
-  - ingestion
-  - streaming
----
-
-# Change Data Capture
-
-Change Data Capture is a technique for identifying
-and propagating changes from a source database.
-```
-
-The Markdown files are the **source of truth**.
-
-The Qdrant index is generated data and can be rebuilt at any time.
-
----
-
-# Build the Vector Index
-
-After adding or modifying knowledge files:
-
-```bash
-uv run python scripts/build_index.py
-```
-
-This performs:
-
-```text
-Markdown
-   ↓
-Parser
-   ↓
-Chunks
-   ↓
-Embeddings
-   ↓
-Qdrant
-```
-
-The local Qdrant database is stored under:
-
-```text
-data/qdrant/
-```
-
-It should not be committed to Git.
-
----
-
-# Inspect Knowledge
-
-List knowledge files:
-
-```bash
-uv run python scripts/inspect_knowledge.py
-```
-
-Inspect parsed Markdown:
-
-```bash
-uv run python scripts/inspect_parsing.py
-```
-
-Inspect chunks:
-
-```bash
-uv run python scripts/inspect_chunks.py
-```
-
-Inspect embeddings:
-
-```bash
-uv run python scripts/inspect_embeddings.py
-```
-
-Inspect retrieved context:
-
-```bash
-uv run python scripts/inspect_context.py
-```
-
----
-
-# Semantic Search
-
-Search the knowledge base:
-
-```bash
-uv run python scripts/search_knowledge.py
-```
-
-Example question:
-
-```text
-What is the difference between OLTP and OLAP?
-```
-
-Example retrieval:
-
-```text
-[1] OLAP — Online Analytical Processing
-    score: 0.8594
-
-[2] OLTP — Online Transaction Processing
-    score: 0.8492
-
-[3] So sánh nhanh
-    score: 0.8338
-```
-
-The exact scores may change depending on the embedding model and index.
-
----
-
-# RAG Pipeline
-
-The RAG service combines:
-
-```text
-Question
-   │
-   ▼
-Retriever
-   │
-   ▼
-Top-K knowledge chunks
-   │
-   ▼
-Context Builder
-   │
-   ▼
-Prompt Builder
-   │
-   ▼
-LLM
-   │
-   ▼
-Answer + Sources
-```
-
-Run the current end-to-end RAG test:
-
-```bash
-uv run python scripts/test_rag.py
-```
-
-The current Codespace setup uses `MockLLM`.
-
-Example:
-
-```text
-================================================================================
-RAG TEST
-================================================================================
-
-Question:
-What is the difference between OLTP and OLAP?
-
-Answer:
-This is a mock response. The RAG pipeline successfully generated
-a prompt for the LLM.
-
-Sources:
-[1] Data Modeling & dbt → OLAP — Online Analytical Processing
-[2] Data Modeling & dbt → OLTP — Online Transaction Processing
-[3] Data Modeling & dbt → So sánh nhanh
-...
-```
-
-This verifies that retrieval, context construction, prompting, and the LLM interface are connected correctly.
-
----
-
-# FastAPI
-
-Start the API:
-
-```bash
-uv run uvicorn de_assistant.api.main:app \
-  --reload \
-  --host 0.0.0.0 \
-  --port 8000
-```
-
----
-
-## Health Check
-
-```bash
-curl http://localhost:8000/health
-```
-
-Response:
-
-```json
-{
-  "status": "ok"
-}
-```
-
----
-
-## Ask a Question
-
-```bash
-curl -X POST http://localhost:8000/ask \
-  -H "Content-Type: application/json" \
-  -d '{"question":"What is the difference between OLTP and OLAP?"}'
-```
-
-Example response:
-
-```json
-{
-  "answer": "This is a mock response. The RAG pipeline successfully generated a prompt for the LLM.",
-  "sources": [
-    {
-      "title": "Data Modeling & dbt - Bài 1: Tư duy nền tảng từ raw data đến analytical model",
-      "heading": "OLAP — Online Analytical Processing",
-      "source": "knowledge/Data Modeling & dbt/01-foundation-raw-to-analytical-model.md",
-      "score": 0.8594
-    }
-  ]
-}
-```
-
----
-
-# API Documentation
-
-When the server is running:
-
-```text
-http://localhost:8000/docs
-```
-
-FastAPI provides an interactive Swagger UI where you can test `/ask` directly.
-
-OpenAPI JSON:
-
-```text
-http://localhost:8000/openapi.json
-```
-
----
-
-# Ollama
-
-The project contains an `OllamaLLM` implementation and a provider factory, but Ollama is not required in Codespaces.
-
-Use the provider selector in settings:
-
-```env
-LLM_PROVIDER=mock
-# or
-LLM_PROVIDER=ollama
-```
-
-Check whether Ollama is installed:
-
-```bash
-ollama --version
-```
-
-If Ollama is available locally, configure:
-
-```env
-LLM_PROVIDER=ollama
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=qwen3:4b
-```
-
-Then the RAG service can use a local model instead of `MockLLM`.
-
-The LLM interface is intentionally separated from the RAG layer:
-
-```text
-RAGService
-    │
-    ▼
-LLMClient
-    │
-    ├── MockLLM
-    │
-    └── OllamaLLM
-```
-
-This allows the application to develop and test without requiring a running LLM server.
-
----
-
-# Testing
-
-Run all tests:
-
-```bash
-uv run pytest
-```
-
-Current test suite:
-
-```text
-tests/
-├── test_context.py
-├── test_embeddings.py
-├── test_ingestion.py
-├── test_llm_factory.py
-├── test_retriever.py
-└── test_assistant.py
-```
-
-Run a specific test:
-
-```bash
-uv run pytest tests/test_retriever.py
-```
-
----
-
-# Development
-
-Run Ruff:
-
-```bash
-uv run ruff check .
-```
-
-Format code:
-
-```bash
-uv run ruff format .
-```
-
-Run tests:
-
-```bash
-uv run pytest
-```
-
-Recommended development loop:
-
-```text
-Edit Markdown
-      ↓
-Rebuild index
-      ↓
-Test retrieval
-      ↓
-Test RAG
-      ↓
-Run FastAPI
-      ↓
-Test /ask
-```
-
----
-
-# Design Principles
-
-## 1. Markdown is the source of truth
-
-Knowledge should remain human-readable and Git-versioned.
-
-```text
-Markdown → Index
-```
-
-Not:
-
-```text
-Vector DB → Source of truth
-```
-
-The vector index should always be rebuildable.
-
----
-
-## 2. Local-first
-
-The project is designed to minimize dependence on paid APIs.
-
-Target stack:
-
-```text
-Python
-Qdrant
-SQLite
-Sentence Transformers
-Ollama
-FastAPI
-Streamlit
-Docker
-```
-
----
-
-## 3. Simple before complex
-
-The initial system intentionally avoids unnecessary infrastructure.
-
-Start with:
-
-```text
-Vector RAG
-```
-
-Then add:
-
-```text
-Hybrid Search
-```
-
-Then:
-
-```text
-Reranking
-```
-
-Then, if the use cases justify it:
-
-```text
-Knowledge Graph
-```
-
----
-
-## 4. Pluggable LLM
-
-The RAG layer should not depend directly on a specific model provider.
-
-```python
-class LLMClient(Protocol):
-    def generate(
-        self,
-        prompt: str,
-        system: str | None = None,
-    ) -> str:
-        ...
-```
-
-This makes it possible to support:
-
-* Mock LLM
-* Ollama
-* Other local models
-* Future hosted providers
-
-without changing the retrieval layer.
-
----
-
-## 5. Reproducible indexing
-
-The index should be deterministic and rebuildable:
-
-```bash
-uv run python scripts/build_index.py
-```
-
-This makes the knowledge system easier to debug and version.
-
----
-
-# Roadmap
-
-## Phase 1 — Foundation
-
-* [x] Repository setup
-* [x] Python + uv
-* [x] Markdown loader
-* [x] Markdown parser
-* [x] Metadata extraction
-* [x] Chunking
-* [x] Embeddings
-* [x] Qdrant
-* [x] Semantic retrieval
-* [x] Context builder
-* [x] Prompt builder
-* [x] RAG service
-* [x] Mock LLM
-* [x] FastAPI `/health`
-* [x] FastAPI `/ask`
-
-## Phase 2 — Retrieval
-
-* [x] SQLite FTS5 index
-* [ ] Hybrid retrieval (keyword path is queried but does not affect ranking yet — see Status)
-* [ ] Score fusion (code exists; BM25 scores are clamped to 0)
-* [ ] Retrieval threshold (`min_score` parameter exists, not configured)
-* [ ] Reranker
-* [ ] Retrieval evaluation dataset
-
-## Phase 3 — Local LLM
-
-* [x] Ollama client
-* [x] LLM factory
-* [x] Configurable LLM provider
-* [x] Local model testing
-* [x] Streaming generation
-
-## Phase 4 — Assistant
-
-Scaffolds only — used in tests, not yet wired into `/ask`.
-
-* [x] Conversation history scaffold
-* [x] Better citations scaffold
-* [x] Ask mode scaffold
-* [x] Learn mode scaffold
-* [x] Compare mode scaffold
-* [x] Design mode scaffold
-* [x] Interview mode scaffold
-
-## Phase 5 — UI
-
-* [x] Streamlit application starter shell (echoes the question only)
-* [ ] Source viewer
-* [ ] Retrieval debugging panel
-* [ ] Conversation interface
-* [ ] Knowledge explorer
-
-## Phase 6 — MCP
-
-* [x] MCP server starter shell (plain dataclass, no MCP SDK yet)
-* [ ] Knowledge search tool
-* [ ] RAG tool
-* [ ] Knowledge inspection tools
-
-## Phase 7 — Knowledge Graph
-
-Only if graph relationships provide measurable value:
-
-```text
-Entity extraction
-      ↓
-Relationships
-      ↓
-Graph storage
-      ↓
-Graph-aware retrieval
-```
-
-Potential entities:
-
-```text
-Technology
-   │
-   ├── uses
-   ├── replaces
-   ├── integrates_with
-   ├── alternative_to
-   └── commonly_used_with
-```
-
----
-
-# Example Use Cases
-
-### Data Engineering Learning
-
-```text
-Explain slowly changing dimensions.
-```
-
-### Comparison
-
-```text
-Compare Star Schema and Data Vault.
-```
-
-### Architecture
-
-```text
-Design a CDC pipeline using Kafka and dbt.
-```
-
-### SQL
-
-```text
-Explain window functions with practical examples.
-```
-
-### Interview
-
-```text
-What questions should I expect about dimensional modeling?
-```
-
----
-
-# License
-
-This project is currently intended as a personal learning and portfolio project.
+More commands, the API, retrieval parameters and the roadmap: [docs/reference.md](docs/reference.md).
+
+## Design decisions
+
+- **Markdown is the source of truth.** Both indexes are generated and git-ignored; `build_index.py`
+  rebuilds them deterministically from `knowledge/`.
+- **RRF instead of a weighted score sum.** Fusing by rank (`1 / (60 + rank)` per list) avoids
+  calibrating cosine against BM25. Weights stay at the RRF defaults and were not tuned on the golden
+  set, so the reported hybrid numbers are not fitted to it.
+- **OR-ed, quoted keyword terms.** BM25's IDF already down-weights common words, so OR keeps recall
+  while rare terms decide the rank. Quoting each term neutralises FTS5 syntax in user input.
+- **Section-level relevance in the golden set.** Each question names the file and heading that
+  answer it, written by reading the documents rather than by looking at what the system returns. A
+  CI test fails if a heading is renamed and a golden answer no longer exists.
+- **Pluggable LLM, mock by default.** `RAGService` depends on a small `LLMClient` protocol, so tests
+  and CI never need a model server, and the model can change without touching retrieval.
+- **Local-first.** E5 multilingual-small runs on CPU, Qdrant runs in embedded mode, Ollama serves the
+  model. No hosted service is required.
+
+## Honest limits
+
+- The golden set was written for this repo from the knowledge base and has not been checked by an
+  independent annotator, so questions may echo the documents' wording. Paraphrase questions reduce
+  that bias; they don't remove it. With 60 questions, one question moves hit@k by 1.7 points.
+- No reranker yet. A cross-encoder is the next step and should be judged on the same golden set.
+- The answer-groundedness check (see [docs/evaluation.md](docs/evaluation.md)) uses one small local
+  model as both generator and judge. It catches obviously ungrounded answers; it is not a benchmark.
+- `min_score` and the retrieval mode are constructor parameters only; the API always uses hybrid
+  with no threshold.
+- `assistant.py` (modes, history), `mcp/server.py`, `knowledge_graph.py` and the Streamlit page are
+  tested scaffolds that the API does not use yet. Details in [docs/reference.md](docs/reference.md).
+
+## License
+
+MIT. The knowledge base is personal study notes.
