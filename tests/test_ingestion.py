@@ -83,3 +83,23 @@ def test_chunk_documents() -> None:
     assert len(chunks) > 1
     assert all(chunk.source == "test.md" for chunk in chunks)
     assert all(chunk.heading == "Section" for chunk in chunks)
+
+
+def test_chunk_ids_are_unique_when_a_heading_repeats() -> None:
+    documents = [
+        Document(source="k/a.md", title="A", heading="Grain", content="first"),
+        Document(source="k/a.md", title="A", heading="Grain", content="second"),
+        Document(source="k/b.md", title="B", heading="Grain", content="other file"),
+    ]
+
+    ids = [chunk.id for chunk in chunk_documents(documents)]
+
+    assert ids == ["k/a.md:Grain:0", "k/a.md:Grain#2:0", "k/b.md:Grain:0"]
+
+
+def test_knowledge_base_chunk_ids_are_unique() -> None:
+    root = Path(__file__).resolve().parents[1] / "knowledge"
+    documents = [d for p in load_markdown_files(root) for d in parse_markdown(p)]
+    ids = [chunk.id for chunk in chunk_documents(documents)]
+
+    assert len(ids) == len(set(ids))

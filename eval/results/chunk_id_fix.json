@@ -1,0 +1,2944 @@
+{
+  "label": "chunk_id_fix",
+  "run_at": "2026-11-21T02:40:44+00:00",
+  "git": "5ca2548+dirty",
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "n_questions": 60,
+  "n_chunks": 281,
+  "modes": {
+    "semantic": {
+      "summary": {
+        "n": 60,
+        "hit@1": 0.55,
+        "hit@3": 0.7333333333333333,
+        "hit@5": 0.7833333333333333,
+        "hit@10": 0.8666666666666667,
+        "recall@1": 0.525,
+        "recall@3": 0.725,
+        "recall@5": 0.775,
+        "recall@10": 0.8416666666666667,
+        "mrr@10": 0.6596494708994709,
+        "file_hit@5": 0.8666666666666667,
+        "latency_p50_ms": 42.50339999998687,
+        "by_style": {
+          "keyword": {
+            "n": 26,
+            "hit@1": 0.6153846153846154,
+            "hit@3": 0.8076923076923077,
+            "hit@5": 0.8076923076923077,
+            "hit@10": 0.9230769230769231,
+            "recall@1": 0.5576923076923077,
+            "recall@3": 0.7884615384615384,
+            "recall@5": 0.7884615384615384,
+            "recall@10": 0.8653846153846154,
+            "mrr@10": 0.7234432234432234,
+            "file_hit@5": 0.9615384615384616,
+            "latency_p50_ms": 43.30035000020871
+          },
+          "paraphrase": {
+            "n": 34,
+            "hit@1": 0.5,
+            "hit@3": 0.6764705882352942,
+            "hit@5": 0.7647058823529411,
+            "hit@10": 0.8235294117647058,
+            "recall@1": 0.5,
+            "recall@3": 0.6764705882352942,
+            "recall@5": 0.7647058823529411,
+            "recall@10": 0.8235294117647058,
+            "mrr@10": 0.6108660130718955,
+            "file_hit@5": 0.7941176470588235,
+            "latency_p50_ms": 42.13399999571266
+          }
+        },
+        "by_lang": {
+          "en": {
+            "n": 34,
+            "hit@1": 0.3235294117647059,
+            "hit@3": 0.6470588235294118,
+            "hit@5": 0.7058823529411765,
+            "hit@10": 0.7941176470588235,
+            "recall@1": 0.3088235294117647,
+            "recall@3": 0.6470588235294118,
+            "recall@5": 0.7058823529411765,
+            "recall@10": 0.7794117647058824,
+            "mrr@10": 0.501797385620915,
+            "file_hit@5": 0.7941176470588235,
+            "latency_p50_ms": 43.68244999932358
+          },
+          "vi": {
+            "n": 26,
+            "hit@1": 0.8461538461538461,
+            "hit@3": 0.8461538461538461,
+            "hit@5": 0.8846153846153846,
+            "hit@10": 0.9615384615384616,
+            "recall@1": 0.8076923076923077,
+            "recall@3": 0.8269230769230769,
+            "recall@5": 0.8653846153846154,
+            "recall@10": 0.9230769230769231,
+            "mrr@10": 0.8660714285714286,
+            "file_hit@5": 0.9615384615384616,
+            "latency_p50_ms": 40.80209999665385
+          }
+        }
+      },
+      "questions": [
+        {
+          "id": "q01",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": null,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 1,
+          "seconds": 0.04204639999079518
+        },
+        {
+          "id": "q02",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03433029999723658
+        },
+        {
+          "id": "q03",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04715899999428075
+        },
+        {
+          "id": "q04",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.1520617000060156
+        },
+        {
+          "id": "q05",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 3,
+          "first_file_rank": 3,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06635429999732878
+        },
+        {
+          "id": "q06",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04174349999811966
+        },
+        {
+          "id": "q07",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": null,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 1,
+          "seconds": 0.052315399996587075
+        },
+        {
+          "id": "q08",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03991859999950975
+        },
+        {
+          "id": "q09",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 9,
+          "first_file_rank": 9,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04222160000063013
+        },
+        {
+          "id": "q10",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.05654859999776818
+        },
+        {
+          "id": "q11",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04312539999955334
+        },
+        {
+          "id": "q12",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 8,
+          "first_file_rank": 8,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06201939999300521
+        },
+        {
+          "id": "q13",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.045909800013760105
+        },
+        {
+          "id": "q14",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.042785199999343604
+        },
+        {
+          "id": "q15",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03812370001105592
+        },
+        {
+          "id": "q16",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04569580001407303
+        },
+        {
+          "id": "q17",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06146670000453014
+        },
+        {
+          "id": "q18",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04202209999493789
+        },
+        {
+          "id": "q19",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 3,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04739389999303967
+        },
+        {
+          "id": "q20",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03887969999050256
+        },
+        {
+          "id": "q21",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04347530000086408
+        },
+        {
+          "id": "q22",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04980280000017956
+        },
+        {
+          "id": "q23",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03288539999630302
+        },
+        {
+          "id": "q24",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.038659600002574734
+        },
+        {
+          "id": "q25",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 5,
+          "first_file_rank": 5,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04520000000775326
+        },
+        {
+          "id": "q26",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04607959999702871
+        },
+        {
+          "id": "q27",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03481479999027215
+        },
+        {
+          "id": "q28",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.04116710000380408
+        },
+        {
+          "id": "q29",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04168559999379795
+        },
+        {
+          "id": "q30",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 4,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04425580000679474
+        },
+        {
+          "id": "q31",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06620860000839457
+        },
+        {
+          "id": "q32",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.1047822999971686
+        },
+        {
+          "id": "q33",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04193930000474211
+        },
+        {
+          "id": "q34",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.04866559999936726
+        },
+        {
+          "id": "q35",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": null,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 2,
+          "seconds": 0.058183900007861666
+        },
+        {
+          "id": "q36",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.0381098999932874
+        },
+        {
+          "id": "q37",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03904020000481978
+        },
+        {
+          "id": "q38",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.03952359998947941
+        },
+        {
+          "id": "q39",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.03549199999542907
+        },
+        {
+          "id": "q40",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": 7,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.04293340000731405
+        },
+        {
+          "id": "q41",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": null,
+          "first_file_rank": 5,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.05028189999575261
+        },
+        {
+          "id": "q42",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03357719999621622
+        },
+        {
+          "id": "q43",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 7,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.04827480000676587
+        },
+        {
+          "id": "q44",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.041334600013215095
+        },
+        {
+          "id": "q45",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 4,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.039426300005288795
+        },
+        {
+          "id": "q46",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": 4,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.04570810000586789
+        },
+        {
+          "id": "q47",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04325809999136254
+        },
+        {
+          "id": "q48",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.036015699995914474
+        },
+        {
+          "id": "q49",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": null,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 1,
+          "seconds": 0.03976610000245273
+        },
+        {
+          "id": "q50",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03439200000138953
+        },
+        {
+          "id": "q51",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 6,
+          "first_file_rank": 5,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.038627800007816404
+        },
+        {
+          "id": "q52",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.039685399999143556
+        },
+        {
+          "id": "q53",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04423949999909382
+        },
+        {
+          "id": "q54",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04792810000071768
+        },
+        {
+          "id": "q55",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 6,
+          "first_file_rank": 6,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.10994429999846034
+        },
+        {
+          "id": "q56",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.03410200000507757
+        },
+        {
+          "id": "q57",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.0385890999896219
+        },
+        {
+          "id": "q58",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.054386000003432855
+        },
+        {
+          "id": "q59",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.034869400013121776
+        },
+        {
+          "id": "q60",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": null,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 1,
+          "seconds": 0.03511810000054538
+        }
+      ]
+    },
+    "keyword": {
+      "summary": {
+        "n": 60,
+        "hit@1": 0.6333333333333333,
+        "hit@3": 0.7333333333333333,
+        "hit@5": 0.7833333333333333,
+        "hit@10": 0.9166666666666666,
+        "recall@1": 0.6083333333333333,
+        "recall@3": 0.7166666666666667,
+        "recall@5": 0.7666666666666667,
+        "recall@10": 0.8916666666666667,
+        "mrr@10": 0.7068386243386243,
+        "file_hit@5": 0.9,
+        "latency_p50_ms": 5.133500002557412,
+        "by_style": {
+          "keyword": {
+            "n": 26,
+            "hit@1": 0.6923076923076923,
+            "hit@3": 0.8076923076923077,
+            "hit@5": 0.8076923076923077,
+            "hit@10": 0.9230769230769231,
+            "recall@1": 0.6538461538461539,
+            "recall@3": 0.7884615384615384,
+            "recall@5": 0.7884615384615384,
+            "recall@10": 0.8846153846153846,
+            "mrr@10": 0.7664835164835164,
+            "file_hit@5": 0.9230769230769231,
+            "latency_p50_ms": 4.804700001841411
+          },
+          "paraphrase": {
+            "n": 34,
+            "hit@1": 0.5882352941176471,
+            "hit@3": 0.6764705882352942,
+            "hit@5": 0.7647058823529411,
+            "hit@10": 0.9117647058823529,
+            "recall@1": 0.5735294117647058,
+            "recall@3": 0.6617647058823529,
+            "recall@5": 0.75,
+            "recall@10": 0.8970588235294118,
+            "mrr@10": 0.6612278244631186,
+            "file_hit@5": 0.8823529411764706,
+            "latency_p50_ms": 5.219849997956771
+          }
+        },
+        "by_lang": {
+          "en": {
+            "n": 34,
+            "hit@1": 0.6470588235294118,
+            "hit@3": 0.7058823529411765,
+            "hit@5": 0.7647058823529411,
+            "hit@10": 0.9411764705882353,
+            "recall@1": 0.6176470588235294,
+            "recall@3": 0.6911764705882353,
+            "recall@5": 0.75,
+            "recall@10": 0.9117647058823529,
+            "mrr@10": 0.7085667600373483,
+            "file_hit@5": 0.8823529411764706,
+            "latency_p50_ms": 4.935400000249501
+          },
+          "vi": {
+            "n": 26,
+            "hit@1": 0.6153846153846154,
+            "hit@3": 0.7692307692307693,
+            "hit@5": 0.8076923076923077,
+            "hit@10": 0.8846153846153846,
+            "recall@1": 0.5961538461538461,
+            "recall@3": 0.75,
+            "recall@5": 0.7884615384615384,
+            "recall@10": 0.8653846153846154,
+            "mrr@10": 0.7045787545787546,
+            "file_hit@5": 0.9230769230769231,
+            "latency_p50_ms": 5.466499998874497
+          }
+        }
+      },
+      "questions": [
+        {
+          "id": "q01",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.008537600006093271
+        },
+        {
+          "id": "q02",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004876999999396503
+        },
+        {
+          "id": "q03",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004780200004461221
+        },
+        {
+          "id": "q04",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 4,
+          "first_file_rank": 4,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004917199999908917
+        },
+        {
+          "id": "q05",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004588199997670017
+        },
+        {
+          "id": "q06",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.006363199994666502
+        },
+        {
+          "id": "q07",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 8,
+          "first_file_rank": 5,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005211700001382269
+        },
+        {
+          "id": "q08",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.00543160000233911
+        },
+        {
+          "id": "q09",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.00475670000014361
+        },
+        {
+          "id": "q10",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004732400004286319
+        },
+        {
+          "id": "q11",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004195800007437356
+        },
+        {
+          "id": "q12",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.006181499993545003
+        },
+        {
+          "id": "q13",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004078399986610748
+        },
+        {
+          "id": "q14",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.003703399997903034
+        },
+        {
+          "id": "q15",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004180799995083362
+        },
+        {
+          "id": "q16",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.0033211999980267137
+        },
+        {
+          "id": "q17",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004286299998057075
+        },
+        {
+          "id": "q18",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004938300000503659
+        },
+        {
+          "id": "q19",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004892700002528727
+        },
+        {
+          "id": "q20",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.00418619999254588
+        },
+        {
+          "id": "q21",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004620000006980263
+        },
+        {
+          "id": "q22",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004673100003856234
+        },
+        {
+          "id": "q23",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 9,
+          "first_file_rank": 9,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004676199998357333
+        },
+        {
+          "id": "q24",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.0072915000055218115
+        },
+        {
+          "id": "q25",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 7,
+          "first_file_rank": 7,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005810699993162416
+        },
+        {
+          "id": "q26",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004552099999273196
+        },
+        {
+          "id": "q27",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005807800000184216
+        },
+        {
+          "id": "q28",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.004837600004975684
+        },
+        {
+          "id": "q29",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.006072100004530512
+        },
+        {
+          "id": "q30",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 8,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.006103100007749163
+        },
+        {
+          "id": "q31",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.00545599999895785
+        },
+        {
+          "id": "q32",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.0046159999910742044
+        },
+        {
+          "id": "q33",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004802000010386109
+        },
+        {
+          "id": "q34",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.0046504000056302175
+        },
+        {
+          "id": "q35",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 9,
+          "first_file_rank": 9,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.005112099999678321
+        },
+        {
+          "id": "q36",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005451700009871274
+        },
+        {
+          "id": "q37",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005528900001081638
+        },
+        {
+          "id": "q38",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.005197299993596971
+        },
+        {
+          "id": "q39",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": null,
+          "first_file_rank": 6,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 2,
+          "seconds": 0.006903999994392507
+        },
+        {
+          "id": "q40",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": null,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.005643299999064766
+        },
+        {
+          "id": "q41",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": null,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.00688580000132788
+        },
+        {
+          "id": "q42",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.0058237999910488725
+        },
+        {
+          "id": "q43",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.0055013999954098836
+        },
+        {
+          "id": "q44",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.00544560000707861
+        },
+        {
+          "id": "q45",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 5,
+          "first_file_rank": 5,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.008835999993607402
+        },
+        {
+          "id": "q46",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.0064565999928163365
+        },
+        {
+          "id": "q47",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 3,
+          "first_file_rank": 3,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.008414999989327043
+        },
+        {
+          "id": "q48",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.006211800005985424
+        },
+        {
+          "id": "q49",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005326799990143627
+        },
+        {
+          "id": "q50",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 1,
+          "seconds": 0.005831000002217479
+        },
+        {
+          "id": "q51",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 7,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.004953600000590086
+        },
+        {
+          "id": "q52",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.00455010001314804
+        },
+        {
+          "id": "q53",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.003582100005587563
+        },
+        {
+          "id": "q54",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 7,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004518400004599243
+        },
+        {
+          "id": "q55",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.003632899999502115
+        },
+        {
+          "id": "q56",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 4,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.004896800004644319
+        },
+        {
+          "id": "q57",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 7,
+          "first_file_rank": 7,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005677399996784516
+        },
+        {
+          "id": "q58",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005763200009823777
+        },
+        {
+          "id": "q59",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005154900005436502
+        },
+        {
+          "id": "q60",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 3,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.005227999994531274
+        }
+      ]
+    },
+    "hybrid": {
+      "summary": {
+        "n": 60,
+        "hit@1": 0.7333333333333333,
+        "hit@3": 0.8333333333333334,
+        "hit@5": 0.9,
+        "hit@10": 0.9166666666666666,
+        "recall@1": 0.7083333333333334,
+        "recall@3": 0.825,
+        "recall@5": 0.8833333333333333,
+        "recall@10": 0.8916666666666667,
+        "mrr@10": 0.8015476190476191,
+        "file_hit@5": 0.95,
+        "latency_p50_ms": 318.0025999972713,
+        "by_style": {
+          "keyword": {
+            "n": 26,
+            "hit@1": 0.8076923076923077,
+            "hit@3": 0.8461538461538461,
+            "hit@5": 0.9230769230769231,
+            "hit@10": 0.9230769230769231,
+            "recall@1": 0.7692307692307693,
+            "recall@3": 0.8269230769230769,
+            "recall@5": 0.8846153846153846,
+            "recall@10": 0.8846153846153846,
+            "mrr@10": 0.8461538461538461,
+            "file_hit@5": 1.0,
+            "latency_p50_ms": 329.3107499994221
+          },
+          "paraphrase": {
+            "n": 34,
+            "hit@1": 0.6764705882352942,
+            "hit@3": 0.8235294117647058,
+            "hit@5": 0.8823529411764706,
+            "hit@10": 0.9117647058823529,
+            "recall@1": 0.6617647058823529,
+            "recall@3": 0.8235294117647058,
+            "recall@5": 0.8823529411764706,
+            "recall@10": 0.8970588235294118,
+            "mrr@10": 0.7674369747899159,
+            "file_hit@5": 0.9117647058823529,
+            "latency_p50_ms": 310.2597999968566
+          }
+        },
+        "by_lang": {
+          "en": {
+            "n": 34,
+            "hit@1": 0.6470588235294118,
+            "hit@3": 0.7647058823529411,
+            "hit@5": 0.8823529411764706,
+            "hit@10": 0.9117647058823529,
+            "recall@1": 0.6176470588235294,
+            "recall@3": 0.7647058823529411,
+            "recall@5": 0.8676470588235294,
+            "recall@10": 0.8823529411764706,
+            "mrr@10": 0.7380252100840335,
+            "file_hit@5": 0.9117647058823529,
+            "latency_p50_ms": 284.77885000029346
+          },
+          "vi": {
+            "n": 26,
+            "hit@1": 0.8461538461538461,
+            "hit@3": 0.9230769230769231,
+            "hit@5": 0.9230769230769231,
+            "hit@10": 0.9230769230769231,
+            "recall@1": 0.8269230769230769,
+            "recall@3": 0.9038461538461539,
+            "recall@5": 0.9038461538461539,
+            "recall@10": 0.9038461538461539,
+            "mrr@10": 0.8846153846153846,
+            "file_hit@5": 1.0,
+            "latency_p50_ms": 361.9785499977297
+          }
+        }
+      },
+      "questions": [
+        {
+          "id": "q01",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 4,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.05074570000579115
+        },
+        {
+          "id": "q02",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04343800000788178
+        },
+        {
+          "id": "q03",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.047863200001302175
+        },
+        {
+          "id": "q04",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04826609999872744
+        },
+        {
+          "id": "q05",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.046740899997530505
+        },
+        {
+          "id": "q06",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.10875850000593346
+        },
+        {
+          "id": "q07",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06673859999864362
+        },
+        {
+          "id": "q08",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.05113409999466967
+        },
+        {
+          "id": "q09",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.061240600000019185
+        },
+        {
+          "id": "q10",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.045800199994118884
+        },
+        {
+          "id": "q11",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04528299999947194
+        },
+        {
+          "id": "q12",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04842659999849275
+        },
+        {
+          "id": "q13",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.040607100003398955
+        },
+        {
+          "id": "q14",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.05199469999934081
+        },
+        {
+          "id": "q15",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.05650869999954011
+        },
+        {
+          "id": "q16",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04543830000329763
+        },
+        {
+          "id": "q17",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06190529999730643
+        },
+        {
+          "id": "q18",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.04922689999511931
+        },
+        {
+          "id": "q19",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06103909999364987
+        },
+        {
+          "id": "q20",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.052188700006809086
+        },
+        {
+          "id": "q21",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.08274389999860432
+        },
+        {
+          "id": "q22",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.06822400000237394
+        },
+        {
+          "id": "q23",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.05242100000032224
+        },
+        {
+          "id": "q24",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.3209065000119153
+        },
+        {
+          "id": "q25",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.28061430000525434
+        },
+        {
+          "id": "q26",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.26212569999916013
+        },
+        {
+          "id": "q27",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.2537212000024738
+        },
+        {
+          "id": "q28",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.41747749999922235
+        },
+        {
+          "id": "q29",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.115122600007453
+        },
+        {
+          "id": "q30",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 5,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.9438354000012623
+        },
+        {
+          "id": "q31",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.2889433999953326
+        },
+        {
+          "id": "q32",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.48346329999912996
+        },
+        {
+          "id": "q33",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.2313068000075873
+        },
+        {
+          "id": "q34",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.3612828999903286
+        },
+        {
+          "id": "q35",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 7,
+          "first_file_rank": 7,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.45999369998753536
+        },
+        {
+          "id": "q36",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.4628143000009004
+        },
+        {
+          "id": "q37",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.1501212999864947
+        },
+        {
+          "id": "q38",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 2,
+            "5": 2,
+            "10": 2
+          },
+          "n_relevant": 2,
+          "seconds": 0.6849768999963999
+        },
+        {
+          "id": "q39",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 2,
+          "first_file_rank": 2,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.45327119999274146
+        },
+        {
+          "id": "q40",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": 6,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.3315761999983806
+        },
+        {
+          "id": "q41",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": null,
+          "first_file_rank": 5,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 1.3477175000007264
+        },
+        {
+          "id": "q42",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.5404377999948338
+        },
+        {
+          "id": "q43",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": null,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 2,
+          "seconds": 0.36267420000513084
+        },
+        {
+          "id": "q44",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.5514181000035023
+        },
+        {
+          "id": "q45",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.193269200011855
+        },
+        {
+          "id": "q46",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 3,
+          "seconds": 0.2582644999929471
+        },
+        {
+          "id": "q47",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.37949140000273474
+        },
+        {
+          "id": "q48",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.9900684000022011
+        },
+        {
+          "id": "q49",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 4,
+          "first_file_rank": 3,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.5882564000057755
+        },
+        {
+          "id": "q50",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.4916539000114426
+        },
+        {
+          "id": "q51",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 4,
+          "first_file_rank": 3,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 2,
+          "seconds": 0.304428999996162
+        },
+        {
+          "id": "q52",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.9223658999981126
+        },
+        {
+          "id": "q53",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.08520079999289
+        },
+        {
+          "id": "q54",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.4290718999982346
+        },
+        {
+          "id": "q55",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 1.893786699991324
+        },
+        {
+          "id": "q56",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": 2,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 0,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.4042324999900302
+        },
+        {
+          "id": "q57",
+          "lang": "vi",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.3541925000026822
+        },
+        {
+          "id": "q58",
+          "lang": "en",
+          "style": "keyword",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.2666241999977501
+        },
+        {
+          "id": "q59",
+          "lang": "vi",
+          "style": "paraphrase",
+          "first_relevant_rank": 1,
+          "first_file_rank": 1,
+          "covered_at": {
+            "1": 1,
+            "3": 1,
+            "5": 1,
+            "10": 1
+          },
+          "n_relevant": 1,
+          "seconds": 0.9355049000005238
+        },
+        {
+          "id": "q60",
+          "lang": "en",
+          "style": "paraphrase",
+          "first_relevant_rank": null,
+          "first_file_rank": 7,
+          "covered_at": {
+            "1": 0,
+            "3": 0,
+            "5": 0,
+            "10": 0
+          },
+          "n_relevant": 1,
+          "seconds": 0.603869600003236
+        }
+      ]
+    }
+  }
+}

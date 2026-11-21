@@ -39,11 +39,7 @@ def _split_text(
         if not paragraph:
             continue
 
-        candidate = (
-            paragraph
-            if not current
-            else f"{current}\n\n{paragraph}"
-        )
+        candidate = paragraph if not current else f"{current}\n\n{paragraph}"
 
         if len(candidate) <= max_chars:
             current = candidate
@@ -84,6 +80,9 @@ def chunk_documents(
     Convert parsed Documents into retrieval-friendly chunks.
     """
     chunks: list[Chunk] = []
+    # A file can repeat a heading (e.g. several "Grain" subsections). Without a
+    # suffix those sections share a chunk id and overwrite each other in Qdrant.
+    seen_sections: dict[tuple[str, str], int] = {}
 
     for document in documents:
         pieces = _split_text(
@@ -92,12 +91,14 @@ def chunk_documents(
             overlap_chars=overlap_chars,
         )
 
+        section = document.heading or "root"
+        occurrence = seen_sections.get((document.source, section), 0) + 1
+        seen_sections[(document.source, section)] = occurrence
+        if occurrence > 1:
+            section = f"{section}#{occurrence}"
+
         for index, content in enumerate(pieces):
-            chunk_id = (
-                f"{document.source}:"
-                f"{document.heading or 'root'}:"
-                f"{index}"
-            )
+            chunk_id = f"{document.source}:{section}:{index}"
 
             metadata = {
                 **document.metadata,
