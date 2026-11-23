@@ -52,9 +52,20 @@ Questions per group: keyword: 26, paraphrase: 34.
 
 Questions per group: en: 34, vi: 26.
 
-## Answer groundedness
+## Answer groundedness (small LLM-judge check)
 
-Not run for this report. `python scripts/eval_answers.py` needs a local Ollama model.
+Run 2026-11-21T04:28:20+00:00 with generator `gemma4:e4b` and judge `gemma4:e4b`, retrieval `hybrid`, on 6 golden questions.
+
+| Metric | Value |
+|---|---|
+| Answers judged fully supported by retrieved context | 6/6 (100.0%) |
+| Answers that say the context is insufficient | 0/6 |
+| Answers cut off by the token limit | 0/6 |
+| Empty answers | 0/6 |
+| Median answer latency | 123.6 s |
+
+The judge is the same small local model as the generator, run with temperature 0 and a strict
+yes/no rubric. Treat this as a smoke test for obvious ungrounded answers, not a benchmark.
 
 ## Limits
 

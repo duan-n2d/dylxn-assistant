@@ -1,0 +1,118 @@
+{
+  "run_at": "2026-11-21T04:28:20+00:00",
+  "generator": "gemma4:e4b",
+  "judge": "gemma4:e4b",
+  "retrieval_mode": "hybrid",
+  "summary": {
+    "n": 6,
+    "supported": 6,
+    "abstained": 0,
+    "truncated": 0,
+    "empty": 0,
+    "answer_latency_p50_s": 123.61000000000001
+  },
+  "records": [
+    {
+      "id": "q01",
+      "question": "Why does a language model see text as a sequence of integer IDs instead of words?",
+      "answer": "A Large Language Model (LLM) processes text by first converting it into a sequence of token IDs through a process called **tokenization** [Source 2].\n\nThe high-level workflow involves:\n1. **Text $\\rightarrow$ Tokenization $\\rightarrow$ Sequence of Token IDs** [Source 2].\n2. Each token ID is then converted into a vector (embedding) along with positional information [Source 2].\n\nThis tokenization step is fundamental because the model operates on these numerical representations (token IDs) rather than raw text strings [Source 2].",
+      "sources": [
+        "knowledge\\Data Modeling & dbt\\03-dimensional-modeling-deep-dive.md :: `models/staging/stg_products.sql`",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\01-llm-fundamentals.md :: Large Language Models (LLMs)",
+        "knowledge\\Data Modeling & dbt\\02-setup-dbt-core-duckdb.md :: 8.1. `models/staging/stg_customers.sql`",
+        "knowledge\\Data Modeling & dbt\\03-dimensional-modeling-deep-dive.md :: Dimensions",
+        "knowledge\\Data Modeling & dbt\\03-dimensional-modeling-deep-dive.md :: `models/staging/stg_order_items.sql`"
+      ],
+      "supported": true,
+      "abstained": false,
+      "unsupported_claims": [],
+      "answer_truncated": false,
+      "answer_seconds": 101.5
+    },
+    {
+      "id": "q11",
+      "question": "What do the HNSW parameters M and ef_search control?",
+      "answer": "The HNSW (Hierarchical Navigable Small World) index has parameters that control its construction and search quality:\n\n*   **`M`**: This parameter controls the number of edges per node when building the graph [Source 1].\n*   **`ef_search` (or `ef`)**: This parameter controls the search breadth during the query phase. Increasing this value leads to higher recall but also increased latency [Source 1].\n\nIn summary, HNSW builds a multi-layered graph where higher layers are sparse (large jumps) and lower layers are dense (detailed). The search proceeds greedily from the top layer down [Source 1].",
+      "sources": [
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\03-embeddings-and-vector-search.md :: Vector Search Indexes (ANN Index: HNSW, IVF, PQ)",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\03-embeddings-and-vector-search.md :: Vector Search Indexes (ANN Index: HNSW, IVF, PQ)",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\03-embeddings-and-vector-search.md :: Semantic Search",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\04-vector-databases.md :: Weaviate",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\04-vector-databases.md :: Milvus and the Lakehouse (Vector Database vs Vector Search trên Iceberg)"
+      ],
+      "supported": true,
+      "abstained": false,
+      "unsupported_claims": [],
+      "answer_truncated": false,
+      "answer_seconds": 111.85
+    },
+    {
+      "id": "q21",
+      "question": "Reciprocal Rank Fusion là gì và vì sao không cần chuẩn hoá điểm BM25 với điểm vector?",
+      "answer": "Reciprocal Rank Fusion (RRF) là một phương pháp kết hợp (fusion) các kết quả tìm kiếm từ nhiều bộ truy xuất (retriever) khác nhau, chỉ dựa trên thứ hạng của chúng mà không cần chuẩn hóa điểm số [Source 1].\n\n**Cơ chế hoạt động:**\nCông thức của RRF được định nghĩa là:\n$$\\text{RRF}(d) = \\sum_{\\text{mỗi retriever } r} \\frac{1}{k + \\text{rank}_r(d)}$$\nTrong đó, $k$ thường được đặt là 60 [Source 1].\n\n**Lý do không cần chuẩn hóa điểm BM25 với điểm vector:**\nRRF chỉ sử dụng **thứ hạng** ($\\text{rank}_r(d)$) của tài liệu ($d$) từ mỗi bộ truy xuất, chứ không sử dụng giá trị điểm số thô (như điểm cosine hay điểm BM25) [Source 1].\n\n*   **Ưu điểm của RRF:** Nó được mô tả là ổn định và ít cần tinh chỉnh [Source 1].\n*   **So sánh với Weighted Score Fusion:** Trong phương pháp kết hợp điểm có trọng số (Weighted score fusion), việc chuẩn hóa là cần thiết vì các loại điểm khác nhau (ví dụ: cosine nằm trong $[-1, 1]$ và BM25 không có cận trên) phải được đưa về cùng một thang đo trước khi tính toán $\\text{score} = \\alpha \\cdot \\text{semantic} + (1-\\alpha) \\cdot \\text{keyword}$ [Source 1]. RRF tránh được vấn đề này vì nó chỉ quan tâm đến vị trí xếp hạng.\n\n**Ứng dụng thực tế:**\nRRF được nhiều cơ sở dữ liệu vector hỗ trợ sẵn, ví dụ như Qdrant Query API, Weaviate, và Elasticsearch [Source 1].",
+      "sources": [
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\05-rag-pipeline-chunking-hybrid-rerank.md :: Hybrid Search",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\05-rag-pipeline-chunking-hybrid-rerank.md :: Retrieval-Augmented Generation (RAG)",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\04-vector-databases.md :: Weaviate",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\05-rag-pipeline-chunking-hybrid-rerank.md :: Re-ranking Models (Reranker, Cross-encoder)",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\03-embeddings-and-vector-search.md :: Vector Similarity Metrics (Cosine, Dot Product, Euclidean)"
+      ],
+      "supported": true,
+      "abstained": false,
+      "unsupported_claims": [],
+      "answer_truncated": false,
+      "answer_seconds": 161.71
+    },
+    {
+      "id": "q31",
+      "question": "Which framework focuses on ingesting, parsing and indexing your own data for LLM queries?",
+      "answer": "**LlamaIndex** là một **data framework** mã nguồn mở (có sẵn cho Python và TypeScript) chuyên tập trung vào việc kết nối dữ liệu riêng của bạn với các Mô hình Ngôn ngữ Lớn (LLM) [Source 1].\n\nCác chức năng cốt lõi của LlamaIndex bao gồm:\n*   **Ingest, parse, chunk, index, và truy vấn** dữ liệu [Source 1].\n*   Nó tập trung vào khía cạnh **R** trong kiến trúc RAG (Retrieval-Augmented Generation) [Source 1].\n\nLlamaIndex cung cấp các thành phần như:\n*   **Readers/connectors** để kết nối với các nguồn dữ liệu khác nhau như file, Notion, database, và API [Source 1].\n*   **Node parsers/text splitters** để thực hiện việc chia nhỏ tài liệu (chunking) theo các tiêu chí như câu, tiêu đề Markdown, hoặc semantic [Source 1].\n*   **Index** (ví dụ: `VectorStoreIndex`) để lưu trữ dữ liệu đã được xử lý [Source 1].\n\nMặc dù LangChain cũng là một framework lớn, LlamaIndex được mô tả là mạnh và \"có chính kiến\" về pipeline dữ liệu cho RAG, trong khi LangChain/LangGraph có phạm vi rộng hơn về tích hợp và điều phối agent [Source 5].",
+      "sources": [
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\07-multi-agent-and-frameworks.md :: LlamaIndex",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\07-multi-agent-and-frameworks.md :: LangChain",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\07-multi-agent-and-frameworks.md :: Agentic Frameworks",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\03-embeddings-and-vector-search.md :: Semantic Search",
+        "knowledge\\AI Engineering - LLM, RAG & Agents\\07-multi-agent-and-frameworks.md :: LlamaIndex"
+      ],
+      "supported": true,
+      "abstained": false,
+      "unsupported_claims": [],
+      "answer_truncated": false,
+      "answer_seconds": 120.18
+    },
+    {
+      "id": "q41",
+      "question": "Chia project dbt thành staging, intermediate và marts thì mỗi lớp làm gì?",
+      "answer": "Trong một dự án dbt, việc chia project thành các lớp (layer) như `staging`, `intermediate`, và `marts` giúp thiết lập một luồng dữ liệu rõ ràng và có cấu trúc [Source 1].\n\nDưới đây là vai trò của từng lớp:\n\n1.  **`source`**: Đây là lớp nguồn dữ liệu thô [Source 1].\n2.  **`staging`**: Lớp này là nơi dữ liệu được làm sạch và chuẩn bị ban đầu từ nguồn [Source 1]. Trong cấu hình dbt, các model trong lớp `staging` thường được thiết lập để vật chất hóa (materialize) dưới dạng `view` [Source 3].\n3.  **`intermediate`**: Lớp này được sử dụng nếu cần thiết để thực hiện các bước xử lý trung gian giữa staging và các lớp cuối cùng [Source 1].\n4.  **`facts / dimensions`**: Đây là các mô hình dữ liệu được xây dựng tiếp theo, thường là các bảng chứa các sự kiện (facts) hoặc các chiều (dimensions) [Source 1].\n5.  **`marts`**: Đây là lớp cuối cùng, nơi dữ liệu được định hình cho mục đích phân tích và Business Intelligence (BI) [Source 1]. Trong cấu hình dbt, các model trong lớp `marts` thường được thiết lập để vật chất hóa dưới dạng `table` [Source 3].\n\n**Nguyên tắc chung khi thiết kế:**\n\n*   Mỗi bảng (model) cần phải có **grain rõ ràng** [Source 1].\n*   Mỗi metric quan trọng phải được **định nghĩa ở một nơi duy nhất** [Source 1].\n\nViệc áp dụng cấu trúc này giúp đảm bảo rằng dữ liệu được xử lý theo một quy trình logic: `source` $\\rightarrow$ `staging` $\\rightarrow$ `intermediate` (nếu cần) $\\rightarrow$ `facts/dimensions` $\\rightarrow$ `marts` [Source 1].",
+      "sources": [
+        "knowledge\\Data Modeling & dbt\\02-setup-dbt-core-duckdb.md :: 21. Ghi nhớ",
+        "knowledge\\Data Modeling & dbt\\06-etl-elt-analytics-engineering.md :: ELT (Extract, Load, Transform) là gì?",
+        "knowledge\\Data Modeling & dbt\\02-setup-dbt-core-duckdb.md :: 5. Cấu hình `dbt_project.yml`",
+        "knowledge\\Data Modeling & dbt\\05-keys-normalization-snowflake-schema.md :: Third Normal Form (3NF) — normalization và vị trí của 3NF trong warehouse/lakehouse",
+        "knowledge\\Data Modeling & dbt\\02-setup-dbt-core-duckdb.md :: 20. Self-check cuối bài"
+      ],
+      "supported": true,
+      "abstained": false,
+      "unsupported_claims": [],
+      "answer_truncated": false,
+      "answer_seconds": 127.04
+    },
+    {
+      "id": "q51",
+      "question": "How do I keep full history of customer attribute changes with dbt snapshot?",
+      "answer": "To keep the full history of customer attribute changes using dbt, you should implement **SCD Type 2** using dbt snapshots [Source 4].\n\nHere is a breakdown of how this works:\n\n1.  **Mechanism:** SCD Type 2 retains the entire history by inserting a new row every time an attribute changes, typically including `valid_from` and `valid_to` date columns [Source 4].\n2.  **dbt Implementation:** In dbt, the standard tool for this is the `snapshot` macro [Source 4].\n    *   You define a snapshot model, specifying the `unique_key` (e.g., `customer_id`) and the `strategy` [Source 4].\n    *   You can use `strategy='check'` and list the columns to check for changes (`check_cols`) [Source 4]. Alternatively, if your source data has a reliable `updated_at` column, you can use `strategy='timestamp'` [Source 4].\n3.  **Process:** You run `dbt snapshot` periodically. dbt automatically adds metadata columns like `dbt_valid_from` and `dbt_valid_to` to the snapshot table [Source 4].\n4.  **Consumption:** Your final dimension table (e.g., `dim_customers`) then reads from this snapshot table. When joining facts, you must join based on the time range: `order_date between valid_from and coalesce(valid_to, '9999-12-31')` [Source 4].\n\n**Contrast with Type 1:**\nIt is important to note that using SCD Type 1 (which overwrites old values) means historical reports will reflect the latest data, and you lose the ability to audit what the value was previously [Source 3]. SCD Type 2 prevents this loss of history [Source 3].",
+      "sources": [
+        "knowledge\\Data Modeling & dbt\\Portfolio Projects\\00-ref.md :: Lessons Learned",
+        "knowledge\\Data Modeling & dbt\\Portfolio Projects\\00-ref.md :: Future Improvements",
+        "knowledge\\Data Modeling & dbt\\04-slowly-changing-dimensions-scd.md :: Type 1 SCD — overwrite giá trị cũ (dbt, MERGE INTO, Iceberg)",
+        "knowledge\\Data Modeling & dbt\\04-slowly-changing-dimensions-scd.md :: Type 2 SCD với dbt snapshot",
+        "knowledge\\Data Modeling & dbt\\04-slowly-changing-dimensions-scd.md :: 5. Câu hỏi tự kiểm tra"
+      ],
+      "supported": true,
+      "abstained": false,
+      "unsupported_claims": [],
+      "answer_truncated": false,
+      "answer_seconds": 146.79
+    }
+  ]
+}

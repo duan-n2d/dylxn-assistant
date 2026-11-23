@@ -190,6 +190,8 @@ def answers_section() -> list[str]:
         "|---|---|",
         f"| Answers judged fully supported by retrieved context | {s['supported']}/{s['n']} ({pct(s['supported'] / s['n'])}) |",
         f"| Answers that say the context is insufficient | {s['abstained']}/{s['n']} |",
+        f"| Answers cut off by the token limit | {s.get('truncated', 0)}/{s['n']} |",
+        f"| Empty answers | {s.get('empty', 0)}/{s['n']} |",
         f"| Median answer latency | {s['answer_latency_p50_s']:.1f} s |",
         "",
         "The judge is the same small local model as the generator, run with temperature 0 and a strict",

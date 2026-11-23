@@ -117,7 +117,9 @@ More commands, the API, retrieval parameters and the roadmap: [docs/reference.md
   that bias; they don't remove it. With 60 questions, one question moves hit@k by 1.7 points.
 - No reranker yet. A cross-encoder is the next step and should be judged on the same golden set.
 - The answer-groundedness check (see [docs/evaluation.md](docs/evaluation.md)) uses one small local
-  model as both generator and judge. It catches obviously ungrounded answers; it is not a benchmark.
+  model as both generator and judge, on 6 questions (CPU-only, about two minutes per answer). It
+  catches obviously ungrounded answers; it is not a benchmark. The model sometimes answers an
+  English question in Vietnamese when the retrieved context is Vietnamese.
 - `min_score` and the retrieval mode are constructor parameters only; the API always uses hybrid
   with no threshold.
 - `assistant.py` (modes, history), `mcp/server.py`, `knowledge_graph.py` and the Streamlit page are
