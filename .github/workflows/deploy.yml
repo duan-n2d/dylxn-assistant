@@ -1,0 +1,79 @@
+﻿name: deploy
+
+# Pushes the app to a Hugging Face Space (Docker) after CI-equivalent checks.
+# Skipped until the repository secret HF_TOKEN (write access) exists.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SPACE: duan-n2d/dylxn-assistant
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check for HF_TOKEN
+        id: gate
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -n "$HF_TOKEN" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "HF_TOKEN not set; skipping deploy."; fi
+      - name: Create the Space if missing and sync secrets
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+        run: |
+          api() { curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $HF_TOKEN" -H "Content-Type: application/json" "$@"; }
+          code=$(api -X POST https://huggingface.co/api/repos/create \
+            -d "{\"type\":\"space\",\"name\":\"${SPACE#*/}\",\"sdk\":\"docker\",\"private\":false}")
+          echo "create space: HTTP $code (409 = already exists)"
+          for name in OPENAI_API_KEY APP_TOKEN; do
+            value="${!name}"
+            [ -z "$value" ] && continue
+            body=$(jq -n --arg k "$name" --arg v "$value" '{key:$k,value:$v}')
+            echo "secret $name: HTTP $(api -X POST "https://huggingface.co/api/spaces/$SPACE/secrets" -d "$body")"
+          done
+      - name: Push to the Space
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          mkdir ../space
+          git clone --depth 1 "https://hf-user:${HF_TOKEN}@huggingface.co/spaces/${SPACE}" ../space
+          find ../space -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r Dockerfile .dockerignore pyproject.toml src knowledge ../space/
+          mkdir ../space/scripts && cp scripts/build_index.py ../space/scripts/
+          cat > ../space/README.md <<'EOF'
+          ---
+          title: Dylxn Assistant
+          emoji: 📚
+          colorFrom: gray
+          colorTo: yellow
+          sdk: docker
+          app_port: 7860
+          pinned: false
+          license: mit
+          ---
+
+          RAG assistant over a data engineering knowledge base (E5 + Qdrant + SQLite FTS5, hybrid RRF).
+          Source and docs: https://github.com/duan-n2d/dylxn-assistant
+
+          `POST /ask` with `{"question": "..."}`; interactive docs at `/docs`.
+          EOF
+          cd ../space
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes."; else
+            git commit -m "Deploy ${GITHUB_SHA::7}" && git push
+          fi

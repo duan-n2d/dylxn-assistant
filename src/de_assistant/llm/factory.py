@@ -1,6 +1,7 @@
 from de_assistant.config import settings
 from de_assistant.llm.mock import MockLLM
 from de_assistant.llm.ollama import OllamaLLM
+from de_assistant.llm.openai_compat import OpenAICompatLLM
 
 
 def get_llm_client(
@@ -25,4 +26,13 @@ def get_llm_client(
             num_predict=settings.ollama_num_predict,
         )
 
-    raise ValueError(f"Unsupported LLM provider: {provider_name}. Expected 'mock' or 'ollama'.")
+    if provider_name == "openai":
+        return OpenAICompatLLM(
+            model=model or settings.openai_model,
+            base_url=base_url or settings.openai_base_url,
+            api_key=settings.openai_api_key,
+        )
+
+    raise ValueError(
+        f"Unsupported LLM provider: {provider_name}. Expected 'mock', 'ollama' or 'openai'."
+    )

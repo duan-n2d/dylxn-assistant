@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     ollama_num_predict: int = 256
     context_max_chars: int = 12000
 
+    # OpenAI-compatible provider (LLM_PROVIDER=openai): Gemini, Groq, OpenRouter...
+    openai_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    openai_api_key: str = ""
+    openai_model: str = "gemini-flash-latest"
+
+    # When set, /ask requires "Authorization: Bearer <token>"; /health and / stay open.
+    app_token: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

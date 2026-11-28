@@ -1,6 +1,7 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 
+from de_assistant.api.auth import require_token
 from de_assistant.config import settings
 from de_assistant.llm.factory import get_llm_client
 from de_assistant.rag import RAGService
@@ -21,11 +22,8 @@ retriever = Retriever(
     limit=settings.retrieval_limit,
 )
 
-llm = get_llm_client(
-    settings.llm_provider,
-    model=settings.ollama_model,
-    base_url=settings.ollama_base_url,
-)
+# The factory falls back to the provider's own model/base_url settings.
+llm = get_llm_client(settings.llm_provider)
 
 rag = RAGService(
     retriever=retriever,
@@ -71,7 +69,7 @@ def health() -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
-@app.post("/ask", response_model=AskResponse)
+@app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_token)])
 def ask(request: AskRequest) -> AskResponse:
     response = rag.ask(
         request.question,

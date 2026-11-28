@@ -28,3 +28,22 @@ def test_get_llm_client_invalid_provider() -> None:
         raise AssertionError("Expected ValueError")
     except ValueError as exc:
         assert "Unsupported LLM provider" in str(exc)
+
+
+def test_get_llm_client_openai_requires_key(monkeypatch) -> None:
+    from de_assistant.config import settings
+
+    monkeypatch.setattr(settings, "openai_api_key", "")
+    try:
+        get_llm_client("openai")
+        raise AssertionError("Expected ValueError")
+    except ValueError as exc:
+        assert "OPENAI_API_KEY" in str(exc)
+
+
+def test_get_llm_client_openai(monkeypatch) -> None:
+    from de_assistant.config import settings
+    from de_assistant.llm.openai_compat import OpenAICompatLLM
+
+    monkeypatch.setattr(settings, "openai_api_key", "k")
+    assert isinstance(get_llm_client("openai"), OpenAICompatLLM)
