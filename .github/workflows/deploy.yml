@@ -33,10 +33,10 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           APP_TOKEN: ${{ secrets.APP_TOKEN }}
         run: |
-          api() { curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $HF_TOKEN" -H "Content-Type: application/json" "$@"; }
+          api() { curl -sS -o /tmp/hf.out -w "%{http_code}" -H "Authorization: Bearer $HF_TOKEN" -H "Content-Type: application/json" "$@"; }
           code=$(api -X POST https://huggingface.co/api/repos/create \
             -d "{\"type\":\"space\",\"name\":\"${SPACE#*/}\",\"sdk\":\"docker\",\"private\":false}")
-          echo "create space: HTTP $code (409 = already exists)"
+          echo "create space: HTTP $code (409 = already exists)"; cat /tmp/hf.out; echo
           for name in OPENAI_API_KEY APP_TOKEN; do
             value="${!name}"
             [ -z "$value" ] && continue
