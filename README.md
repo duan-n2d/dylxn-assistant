@@ -4,7 +4,8 @@
 
 A local-first RAG assistant over a Markdown knowledge base on data engineering and AI engineering:
 multilingual E5 embeddings in Qdrant, BM25 in SQLite FTS5, Reciprocal Rank Fusion, FastAPI, and a
-pluggable LLM (Ollama or a mock). Nothing leaves the laptop and nothing needs an API key.
+pluggable LLM (Ollama or a mock). By default nothing leaves the laptop and nothing needs an API key;
+it can also run on Cloudflare (see Run modes).
 
 ## Problem
 
@@ -92,6 +93,20 @@ uv run pytest                                 # model-free suite, same as CI
 ```
 
 More commands, the API, retrieval parameters and the roadmap: [docs/reference.md](docs/reference.md).
+
+## Run modes
+
+Pick one with `APP_MODE` in `.env` (see `.env.example`):
+
+| `APP_MODE` | Embeddings / vectors / keyword | Answers | Needs |
+|---|---|---|---|
+| `local` (default) | E5 + Qdrant + SQLite on this machine | mock or Ollama | nothing else |
+| `hybrid` | Workers AI + Vectorize + D1 over REST (no torch) | `mock`, `ollama`, `openai` or `cloudflare` | a Cloudflare API token |
+| `cloudflare` | the Worker in [cloudflare/](cloudflare/README.md) serves everything | Workers AI | `wrangler deploy` |
+
+The Cloudflare index uses a different embedding model (bge-m3, 1024-dim) from the local one, so it is
+built separately with `scripts/build_cloudflare_index.py`; pushes to `main` do this automatically once
+the `CLOUDFLARE_API_TOKEN` secret exists. Setup and details: [cloudflare/README.md](cloudflare/README.md).
 
 ## Design decisions
 

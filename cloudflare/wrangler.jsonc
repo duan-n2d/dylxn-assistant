@@ -1,0 +1,25 @@
+﻿{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dylxn-assistant",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dylxn_assistant",
+      "database_id": "3a689f98-b35f-4a85-8574-74a53f8cca96",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vectorize": [{ "binding": "VECTORIZE", "index_name": "dylxn-knowledge" }],
+  "ai": { "binding": "AI" },
+  "vars": {
+    // Must match what scripts/build_cloudflare_index.py used to build the index.
+    "EMBEDDING_MODEL": "@cf/baai/bge-m3",
+    "LLM_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "RETRIEVAL_LIMIT": "5",
+    "CONTEXT_MAX_CHARS": "12000"
+  },
+  "observability": { "enabled": true }
+}

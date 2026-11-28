@@ -1,6 +1,10 @@
-from functools import lru_cache
+from __future__ import annotations
 
-from sentence_transformers import SentenceTransformer
+from functools import lru_cache
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 
@@ -9,6 +13,9 @@ DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 def get_embedding_model(
     model_name: str = DEFAULT_EMBEDDING_MODEL,
 ) -> SentenceTransformer:
+    # Imported lazily so the hybrid/cloudflare modes never load torch.
+    from sentence_transformers import SentenceTransformer
+
     return SentenceTransformer(model_name)
 
 

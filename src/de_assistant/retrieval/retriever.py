@@ -1,8 +1,11 @@
+import json
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from de_assistant import cloudflare
+from de_assistant.config import settings
 from de_assistant.retrieval.embeddings import embed_query
-from de_assistant.retrieval.keyword_store import keyword_search
+from de_assistant.retrieval.keyword_store import build_match_query, keyword_search
 from de_assistant.retrieval.vector_store import get_client, search
 
 RetrievalMode = Literal["hybrid", "semantic", "keyword"]
@@ -61,6 +64,7 @@ class Retriever:
         mode: RetrievalMode = "hybrid",
         candidate_multiplier: int = 4,
         rrf_k: int = RRF_K,
+        backend: Literal["local", "cloudflare"] | None = None,
     ) -> None:
         if mode not in ("hybrid", "semantic", "keyword"):
             raise ValueError(f"Unknown retrieval mode: {mode}")
@@ -72,13 +76,65 @@ class Retriever:
         self.mode = mode
         self.candidate_multiplier = candidate_multiplier
         self.rrf_k = rrf_k
-        self.client = get_client()
+        # "hybrid" app mode reads the Cloudflare indexes over REST; "local" uses this machine.
+        self.backend = backend or ("cloudflare" if settings.app_mode == "hybrid" else "local")
+        self.client = get_client() if self.backend == "local" else None
 
     @property
     def candidate_limit(self) -> int:
         return max(self.limit * self.candidate_multiplier, self.limit)
 
+    def _cloudflare_semantic(self, query: str) -> list[dict[str, Any]]:
+        vector = cloudflare.embed([query])[0]
+        matches = cloudflare.vectorize_query(vector, self.candidate_limit)
+        scores = {
+            m["metadata"]["chunk_id"]: float(m["score"])
+            for m in matches
+            if (m.get("metadata") or {}).get("chunk_id")
+        }
+        if not scores:
+            return []
+
+        marks = ",".join("?" for _ in scores)
+        rows = cloudflare.d1_query(
+            "SELECT chunk_id, source, title, heading, content, metadata FROM chunks_fts "
+            f"WHERE chunk_id IN ({marks})",
+            list(scores),
+        )
+        candidates = []
+        for row in rows:
+            try:
+                row["metadata"] = json.loads(row.get("metadata") or "{}")
+            except json.JSONDecodeError:
+                row["metadata"] = {}
+            row["score"] = scores[row["chunk_id"]]
+            candidates.append(row)
+
+        return sorted(candidates, key=lambda c: c["score"], reverse=True)
+
+    def _cloudflare_keyword(self, query: str) -> list[dict[str, Any]]:
+        match = build_match_query(query)
+        if match is None:
+            return []
+
+        rows = cloudflare.d1_query(
+            "SELECT chunk_id, source, title, heading, content, metadata, "
+            "bm25(chunks_fts) AS score FROM chunks_fts WHERE chunks_fts MATCH ? "
+            "ORDER BY bm25(chunks_fts) LIMIT ?",
+            [match, self.candidate_limit],
+        )
+        for row in rows:
+            row["score"] = -float(row["score"])
+            try:
+                row["metadata"] = json.loads(row.get("metadata") or "{}")
+            except json.JSONDecodeError:
+                row["metadata"] = {}
+        return rows
+
     def _semantic_candidates(self, query: str) -> list[dict[str, Any]]:
+        if self.backend == "cloudflare":
+            return [c for c in self._cloudflare_semantic(query) if c["score"] >= self.min_score]
+
         results = search(
             self.client,
             embed_query(query),
@@ -98,6 +154,9 @@ class Retriever:
         return candidates
 
     def _keyword_candidates(self, query: str) -> list[dict[str, Any]]:
+        if self.backend == "cloudflare":
+            return self._cloudflare_keyword(query)
+
         return keyword_search(query, limit=self.candidate_limit)
 
     def retrieve(

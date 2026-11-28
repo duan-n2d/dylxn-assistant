@@ -7,6 +7,12 @@ from de_assistant.llm.factory import get_llm_client
 from de_assistant.rag import RAGService
 from de_assistant.retrieval.retriever import Retriever
 
+if settings.app_mode == "cloudflare":
+    raise RuntimeError(
+        "APP_MODE=cloudflare is served by the Worker in cloudflare/ (see cloudflare/README.md). "
+        "Use APP_MODE=local or hybrid to run this API."
+    )
+
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,

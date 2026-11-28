@@ -24,3 +24,18 @@ jobs:
       # Embedding-model tests are skipped unless DYLXN_RUN_MODEL_TESTS=1.
       # Retrieval tests use mocks and a temporary SQLite FTS5 index.
       - run: pytest -q
+
+  worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck

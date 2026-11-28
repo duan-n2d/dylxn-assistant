@@ -1,4 +1,5 @@
 from de_assistant.config import settings
+from de_assistant.llm.cloudflare import CloudflareLLM
 from de_assistant.llm.mock import MockLLM
 from de_assistant.llm.ollama import OllamaLLM
 from de_assistant.llm.openai_compat import OpenAICompatLLM
@@ -33,6 +34,10 @@ def get_llm_client(
             api_key=settings.openai_api_key,
         )
 
+    if provider_name == "cloudflare":
+        return CloudflareLLM(model=model or settings.cloudflare_llm_model)
+
     raise ValueError(
-        f"Unsupported LLM provider: {provider_name}. Expected 'mock', 'ollama' or 'openai'."
+        f"Unsupported LLM provider: {provider_name}. "
+        "Expected 'mock', 'ollama', 'openai' or 'cloudflare'."
     )

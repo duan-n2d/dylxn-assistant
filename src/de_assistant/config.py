@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,7 +21,19 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gemini-flash-latest"
 
-    # When set, /ask requires "Authorization: Bearer <token>"; /health and / stay open.
+    # local: E5 + Qdrant + SQLite on this machine.
+    # hybrid: this API, but embeddings, vectors and keywords come from Cloudflare
+    #   (pair with LLM_PROVIDER=cloudflare to use Workers AI for answers too).
+    # cloudflare: the Worker in cloudflare/ serves the app; this process only loads the index.
+    app_mode: Literal["local", "hybrid", "cloudflare"] = "local"
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_d1_database_id: str = ""
+    cloudflare_vectorize_index: str = "dylxn-knowledge"
+    cloudflare_embedding_model: str = "@cf/baai/bge-m3"
+    cloudflare_llm_model: str = "@cf/google/gemma-4-26b-a4b-it"
+
+    # When set, /ask requires "Authorization: Bearer <token>"; /health stays open.
     app_token: str = ""
 
     model_config = SettingsConfigDict(
