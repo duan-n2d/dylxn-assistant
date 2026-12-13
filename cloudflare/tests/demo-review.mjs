@@ -746,18 +746,31 @@ test('Gemini fallback only receives the question and has no fictitious web attri
   assert.deepEqual(d.sources,[])
   assert.equal(fetchMock.mock.callCount(),1)
 })
-test('provider refuses, truncates, or fails without creating a second charged call',async t=>{
+test('fallback surfaces only safe provider codes and does not retry billed calls',async t=>{
   const {req}=fixture()
+  const outcomes=[new Response('hidden upstream message', {status:401}),
+    new Response('hidden upstream message', {status:402}), new Response('', {status:429}),
+    Response.json({error:{code:503,message:'hidden upstream message'}}), complete('Dở dang',[],'length'),
+    new Error('hidden upstream network message')]
   let calls=0
-  t.mock.method(globalThis,'fetch',async()=>++calls===1?new Response('',{status:429}):complete('Dở dang',[],'length'))
-  for(const expected of ['error','invalid']){
-    const d=await(await req('/ask',{question:roadmap,...openFallback},fallbackAuth)).json()
+  t.mock.method(globalThis,'fetch',async()=>{
+    const outcome=outcomes[calls++]
+    if(outcome instanceof Error)throw outcome
+    return outcome
+  })
+  for(const [state,httpStatus] of [['provider_http',401],['provider_http',402],['provider_http',429],
+    ['provider_http',503],['truncated',undefined],['transport',undefined]]){
+    const response=await req('/ask',{question:roadmap,...openFallback},fallbackAuth)
+    const d=await response.json()
     assert.equal(d.reason,'no_relevant')
-    assert.equal(d.fallback.state,expected)
+    assert.equal(d.fallback.state,state)
+    assert.equal(d.fallback.httpStatus,httpStatus)
+    assert.equal(d.fallback.provider,'openrouter')
     assert.equal(d.grounded,false)
     assert.deepEqual(d.sources,[])
+    assert.doesNotMatch(JSON.stringify(d),/hidden upstream message|fake-provider-key/)
   }
-  assert.equal(calls,2)
+  assert.equal(calls,outcomes.length)
 })
 test('choosing fallback does not call it on a grounded answer, bad profile, or local outage',async t=>{
   const {req,env,db}=fixture()
