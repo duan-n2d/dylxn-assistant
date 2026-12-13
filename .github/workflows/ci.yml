@@ -2,15 +2,20 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, dylxn-demo-hardening]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -19,7 +24,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e . --group dev
-      - run: ruff check .
+      - run: ruff check src tests scripts
       - run: ruff format --check src tests scripts
       # Embedding-model tests are skipped unless DYLXN_RUN_MODEL_TESTS=1.
       # Retrieval tests use mocks and a temporary SQLite FTS5 index.
@@ -31,11 +36,16 @@ jobs:
       run:
         working-directory: cloudflare
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: cloudflare/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
       - run: npm ci
-      - run: npm run typecheck
+      - run: bash ops/qa-demo.sh

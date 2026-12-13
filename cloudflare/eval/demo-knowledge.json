@@ -1,0 +1,9 @@
+{
+  "Dylxn/graph-engineer-vi.md":["Graph Engineer là gì?","Graph Engineer khác Data Engineer và Graph Data Scientist thế nào?"],
+  "AI Engineering - LLM, RAG & Agents/08-knowledge-graph-ontology-taxonomy-graphrag.md":["Taxonomy","Ontology","Knowledge Graph","GraphRAG"],
+  "AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md":["Retrieval-Augmented Generation (RAG)","Hybrid Search","Re-ranking Models (Reranker, Cross-encoder)"],
+  "Data Modeling & dbt/08-database-types-rdbms-nosql-graph-timeseries.md":["Graph Database — node, edge và graph query trên lakehouse","Relational Database (RDBMS) — và cách RDBMS feed vào warehouse/lakehouse"],
+  "Data Modeling & dbt/04-slowly-changing-dimensions-scd.md":["Type 1 SCD — overwrite giá trị cũ (dbt, MERGE INTO, Iceberg)","Type 2 SCD với dbt snapshot","Type 3 SCD — giữ giá trị trước đó trong cột riêng"],
+  "Data Modeling & dbt/05-keys-normalization-snowflake-schema.md":["Natural Key (khoá tự nhiên) — natural keys vs surrogate keys","Surrogate Key — cách generate surrogate key (dbt, DuckDB, Iceberg)"],
+  "Data Modeling & dbt/06-etl-elt-analytics-engineering.md":["ETL vs ELT — so sánh và khi nào dùng cái nào","Analytics Engineering là gì?"]
+}

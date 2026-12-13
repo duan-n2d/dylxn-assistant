@@ -1,0 +1,6 @@
+[
+  {"question":"Graph engineer là gì?","expect_source":"Graph Engineer là gì?","key_facts":["mô hình thực thể và quan hệ","pipeline nạp dữ liệu"]},
+  {"question":"SCD Type 2 lưu lịch sử thế nào?","expect_source":"Type 2 SCD với dbt snapshot","key_facts":["thêm phiên bản khi thuộc tính đổi"]},
+  {"question":"Hybrid search trong RAG là gì?","expect_source":"Hybrid Search","key_facts":["tìm theo từ khóa","tìm theo ngữ nghĩa"]},
+  {"question":"Déjà vu là gì và nó liên quan đến giấc ngủ thế nào?","expect_source":null,"key_facts":[]}
+]

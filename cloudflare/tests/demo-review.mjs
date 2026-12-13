@@ -1,0 +1,282 @@
+// Usage: node --test tests/demo-review.mjs after a Wrangler dry run to
+// /tmp/dylxn-review-build, or set DYLXN_TEST_BUNDLE to the exact bundle path.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import test from 'node:test'
+import vm from 'node:vm'
+import { studySearchQuery } from '../src/search-query.ts'
+import { citeVerbatim, readAnswer } from '../src/answer.ts'
+import { accessClaims, signAccess } from '../src/access.ts'
+import { buildGroundedContext } from '../src/rag.ts'
+
+const code=readFileSync(process.env.DYLXN_TEST_BUNDLE||'/tmp/dylxn-review-build/index.js')
+const {default:app}=await import('data:text/javascript;base64,'+code.toString('base64'))
+const host='https://unit.example'
+const makeRow=(id,content)=>({chunk_id:id,title:id,source:id+'.md',heading:null,content,score:1,semantic:1,keyword:1})
+const fixture=()=>{
+  const db=new DatabaseSync(':memory:')
+  db.exec(readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8'))
+  db.exec(readFileSync(new URL('../migrations/0002_login.sql',import.meta.url),'utf8'))
+  db.exec(readFileSync(new URL('../migrations/0003_pair_links.sql',import.meta.url),'utf8'))
+  db.exec(readFileSync(new URL('../migrations/0004_knowledge_releases.sql',import.meta.url),'utf8'))
+  let inference=0
+  const env={
+    APP_TOKEN:'test-fallback-key',INVITE_SIGNING_KEY:'test-hmac-key',
+    EMBEDDING_MODEL:'emb',LLM_MODEL:'gemma',CONTEXT_MAX_CHARS:'180',
+    DB:{prepare(sql){return {async all(){return {results:db.prepare(sql).all()}},bind(...args){return {
+      async run(){return {meta:{changes:db.prepare(sql).run(...args).changes}}},
+      async all(){return {results:db.prepare(sql.replace(/\?\d+/g,'?')).all(...args)}}
+    }}}}},
+    VECTORIZE:{async query(){return {matches:[]}}},
+    AI:{async run(model){if(model==='emb')return {data:[[1]]};inference++;return {response:'SUPPORTED\nĐáp án [Source 1]'}}},
+  }
+  const req=(path,body,headers={})=>app.request(host+path,body===undefined?{headers}:{method:'POST',headers:{Origin:host,'Content-Type':'application/json',...headers},body:JSON.stringify(body)},env)
+  return {req,env,db, count:()=>inference}
+}
+test('HTML has nonce-based CSP; citation JS parses as rendered',async()=>{
+  const {req}=fixture();const res=await req('/');const html=await res.text()
+  const m=html.match(/<script nonce="([^"]+)">/)
+  assert.ok(m)
+  assert.ok(res.headers.get('content-security-policy').includes("'nonce-"+m[1]+"'"))
+  assert.doesNotMatch(res.headers.get('content-security-policy'), /unsafe-inline/)
+  const script=html.split(m[0])[1].split('</script>')[0]
+  new vm.Script(script)
+  const pattern=script.split('\n').find(x=>x.includes('matchAll')).match(/matchAll\((.*)\)\)/)[1]
+  assert.match('[Source 2]',new vm.Script(pattern).runInNewContext())
+})
+test('invite is not consumed by GET and can be redeemed once',async()=>{
+  const {req,env}=fixture()
+  const invite=await signAccess(env.INVITE_SIGNING_KEY,'login',60)
+  assert.equal((await req('/#mo='+invite)).status,200)
+  assert.equal((await req('/models')).status,401)
+  assert.equal((await req('/session',{invite},{Origin:'https://wrong.example'})).status,403)
+  const res=await req('/session',{invite}); assert.equal(res.status,200)
+  const cookie=res.headers.get('set-cookie')
+  assert.match(cookie,/Secure; HttpOnly; SameSite=Strict/)
+  assert.equal((await req('/models',undefined,{Cookie:cookie.split(';')[0]})).status,200)
+  assert.equal((await req('/session',{invite})).status,401)
+})
+test('budget-truncated or empty chunks never appear as sources',()=>{
+  const a=buildGroundedContext([makeRow('one','a'.repeat(150)),makeRow('two','second')],180)
+  assert.equal(a.sources.length,1)
+  assert.doesNotMatch(a.context,/two.md/)
+  assert.ok(a.context.endsWith(a.sources[0].excerpt))
+  const b=buildGroundedContext([makeRow('empty',' '),makeRow('two','second')],180)
+  assert.match(b.context,/\[Source 1\][\s\S]*second$/)
+  assert.equal(b.sources[0].excerpt,'second')
+  assert.equal(buildGroundedContext([makeRow('long','a'.repeat(999))],20).sources.length,0)
+})
+test('valid ask with no notes returns a refusal without generation',async()=>{
+  const f=fixture(), headers={Authorization:'Bearer '+f.env.APP_TOKEN}
+  const r=await (await f.req('/ask',{question:'OLTP là gì?'},headers)).json()
+  assert.equal(r.grounded,false);assert.deepEqual(r.sources,[]);assert.equal(f.count(),0)
+  f.db.prepare('INSERT INTO chunks_fts VALUES (?,?,?,?,?,?)').run('oltp','sample-oltp.md','OLTP','', 'OLTP ghi giao dịch.', '{}')
+  const withSource=await (await f.req('/ask',{question:'OLTP là gì?'},headers)).json()
+  assert.equal(withSource.grounded,true);assert.equal(f.count(),1)
+  assert.equal(withSource.sources[0].excerpt,'OLTP ghi giao dịch.')
+})
+test('live-route shape: reranker keeps only supported source, and no generation for weak candidates', async()=>{
+  const f=fixture()
+  const headers={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.env.RERANK_MODEL='rerank'
+  for(const [id,title,body] of [['oltp','OLTP','OLTP ghi giao dịch.'],['moc-17','Thử Mộc-17','Không liên quan OLTP.']]){
+    f.db.prepare('INSERT INTO chunks_fts VALUES (?,?,?,?,?,?)').run(id,id+'.md',title,'',body,'{}')
+  }
+  f.env.VECTORIZE={async query(){return {matches:[{metadata:{chunk_id:'moc-17'},score:.42},{metadata:{chunk_id:'oltp'},score:.39}]}}}
+  const base=f.env.AI.run
+  f.env.AI.run=async(model,data)=>{
+    if(model!=='rerank')return base(model,data)
+    const relevant=data.contexts.findIndex(d=>d.text.startsWith('OLTP\n'))
+    assert.ok(relevant>=0)
+    return {response:data.contexts.map((_,i)=>({id:i,score:data.query==='OLTP là gì?'&&i===relevant ? .97 : .001})).reverse()}
+  }
+  const a=await(await f.req('/ask',{question:'OLTP là gì?'},headers)).json()
+  assert.equal(a.grounded,true)
+  assert.deepEqual(a.sources.map(x=>x.source),['oltp.md'])
+  const b=await(await f.req('/ask',{question:'Kubernetes probe?'},headers)).json()
+  assert.deepEqual(b.sources,[])
+  assert.equal(b.grounded,false)
+  assert.equal(f.count(),1)
+})
+
+test('answer validation drops truncated, missing-citation and invalid-citation output',()=>{
+  assert.deepEqual(readAnswer({choices:[{finish_reason:'length',message:{content:'SUPPORTED\nDở dang [Source 1]'}}]},1),{status:'unverified',check:'truncated'})
+  assert.deepEqual(readAnswer({response:'INSUFFICIENT'},1),{status:'insufficient'})
+  assert.deepEqual(readAnswer({response:'SUPPORTED\nKhông có nguồn'},1),{status:'unverified',check:'citation'})
+  assert.deepEqual(readAnswer({response:'SUPPORTED\nSai số [Source 2]'},1),{status:'unverified',check:'citation'})
+  assert.deepEqual(readAnswer({response:'SUPPORTED\nCó nguồn [Source 1]'},1),{status:'supported',answer:'Có nguồn [Source 1]'})
+})
+
+test('device link requires a browser session, is one-use, and does not extend expiry',async()=>{
+  const {req,env}=fixture()
+  const key=env.INVITE_SIGNING_KEY
+  assert.equal((await req('/pair',{}, {Authorization:'Bearer '+env.APP_TOKEN})).status,401)
+  const originSession=await signAccess(key,'session',120)
+  const issuer=await accessClaims(key,originSession,'session')
+  const h={Cookie:'__Host-dylxn='+originSession}
+  assert.equal((await req('/pair',{}, {...h,Origin:'https://other.example'})).status,403)
+  const attempts=await Promise.all([req('/pair',{},h),req('/pair',{},h)])
+  assert.deepEqual(attempts.map(x=>x.status).sort(),[200,429])
+  const link=await attempts.find(x=>x.status===200).json()
+  const url=new URL(link.url)
+  assert.equal(url.origin,host);assert.equal(url.pathname,'/');assert.equal(url.search,'')
+  assert.ok(link.expiresIn>0&&link.expiresIn<=120)
+  const invite=new URLSearchParams(url.hash.slice(1)).get('mo')
+  const claims=await accessClaims(key,invite,'pair')
+  assert.equal(claims.sessionUntil,issuer.expiresAt)
+  assert.equal(await accessClaims(key,invite,'session'),null)
+  assert.equal((await req('/models')).status,401)
+  const target=await req('/session',{invite})
+  assert.equal(target.status,200)
+  const cookie=target.headers.get('Set-Cookie')
+  assert.match(cookie,/Secure; HttpOnly; SameSite=Strict/)
+  const token=cookie.split(';')[0].split('=')[1]
+  const otherDevice=await accessClaims(key,token,'session')
+  assert.ok(otherDevice.expiresAt<=issuer.expiresAt)
+  assert.notEqual(otherDevice.nonce,issuer.nonce)
+  assert.equal((await req('/models',undefined,{Cookie:cookie.split(';')[0]})).status,200)
+  assert.equal((await req('/session',{invite})).status,401)
+})
+test('expired and tampered device links cannot open a session',async()=>{
+  const {req,env}=fixture()
+  const key=env.INVITE_SIGNING_KEY
+  const until=Math.floor(Date.now()/1000)+120
+  const expired=await signAccess(key,'pair',-60,until)
+  assert.equal((await req('/session',{invite:expired})).status,401)
+  const good=await signAccess(key,'pair',60,until)
+  const changed=(good[0]==='a'?'b':'a')+good.slice(1)
+  assert.equal((await req('/session',{invite:changed})).status,401)
+})
+
+test('exact vetted study definition is returned as an extract without generation',async()=>{
+  const f=fixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.db.prepare('INSERT INTO chunks_fts VALUES (?,?,?,?,?,?)').run('graph','knowledge/Dylxn/graph-engineer-vi.md','Graph Engineer là gì?','','Graph Engineer thiết kế thực thể, quan hệ và pipeline nạp dữ liệu đồ thị.','{}')
+  const res=await (await f.req('/ask',{question:'Graph engineer là gì?'},h)).json()
+  assert.equal(res.reason,'definition')
+  assert.equal(res.provider,'library')
+  assert.match(res.answer,/pipeline nạp dữ liệu đồ thị/)
+  assert.equal(f.count(),0)
+  assert.equal(res.sources.length,1)
+  const nuanced=await (await f.req('/ask',{question:'Graph Engineer từng làm ở đâu?',modelId:'cloudflare'},h)).json()
+  assert.notEqual(nuanced.reason,'definition')
+})
+
+test('request pins one release across FAQ, isolated FTS, and the vector namespace',async()=>{
+  const f=fixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.env.KNOWLEDGE_RELEASES='1'
+  const A='kb-aaaaaaaaaaaaaaaa',B='kb-bbbbbbbbbbbbbbbb',P='kb-cccccccccccccccc'
+  const schema=readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8')
+  const add=(id,status)=>{
+    f.db.prepare('INSERT INTO knowledge_releases(id,manifest_sha,namespace,expected_count,status) VALUES(?,?,?,?,?)').run(id,'fake-sha',id,1,status)
+    f.db.exec(schema.replaceAll('chunks_fts','kb_fts_'+id.slice(3)))
+  }
+  add(A,'verified');add(B,'verified');add(P,'staged')
+  f.db.prepare('INSERT INTO knowledge_pointer(singleton,active_release) VALUES(1,?)').run(A)
+  const addDoc=(k,title,text,src,rel)=>{
+    for(const t of ['chunks_fts','kb_fts_'+rel.slice(3)])
+      f.db.prepare(`INSERT INTO ${t} VALUES (?,?,?,?,?,?)`).run(k,src,title,'',text,'{}')
+    f.db.prepare('INSERT INTO knowledge_membership VALUES (?,?)').run(rel,k)
+  }
+  addDoc('a-oltp','a OLTP','OLTP phiên bản hiện tại một.','a.md',A)
+  addDoc('b-oltp','b OLTP','OLTP phiên bản hiện tại hai.','b.md',B)
+  addDoc('draft','Graph Engineer là gì?','Graph Engineer trong bản chưa kiểm tra không được xuất hiện.','knowledge/Dylxn/draft.md',P)
+  const namespaces=[]
+  f.env.VECTORIZE={async query(_v,options) {
+    namespaces.push(options.namespace)
+    if(namespaces.length===1) f.db.prepare("UPDATE knowledge_pointer SET previous_release=active_release,active_release=? WHERE singleton=1").run(B)
+    return {matches:[
+      {metadata:{chunk_id:'a-oltp'},score:.9},{metadata:{chunk_id:'b-oltp'},score:.8}
+    ]}
+  }}
+  const a=await(await f.req('/ask',{question:'Giải thích OLTP'},h)).json()
+  assert.equal(a.knowledgeRelease,A)
+  assert.deepEqual(a.sources.map(x=>x.source),['a.md'])
+  const b=await(await f.req('/ask',{question:'Giải thích OLTP'},h)).json()
+  assert.equal(b.knowledgeRelease,B)
+  assert.deepEqual(b.sources.map(x=>x.source),['b.md'])
+  assert.deepEqual(namespaces,[A,B])
+  const inactive=await(await f.req('/ask',{question:'Graph Engineer là gì?'},h)).json()
+  assert.notEqual(inactive.reason,'definition')
+  assert.ok(inactive.sources.every(x=>x.source!=='knowledge/Dylxn/draft.md'))
+  f.db.exec("UPDATE knowledge_pointer SET active_release=previous_release,previous_release=active_release WHERE singleton=1")
+  const back=await(await f.req('/ask',{question:'Giải thích OLTP'},h)).json()
+  assert.equal(back.knowledgeRelease,A)
+  assert.deepEqual(back.sources.map(x=>x.source),['a.md'])
+})
+test('release-managed app refuses to read unverified pointer',async()=>{
+  const f=fixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.env.KNOWLEDGE_RELEASES='1'
+  f.db.exec("INSERT INTO knowledge_releases(id,manifest_sha,namespace,expected_count) VALUES('pending','fake','pending',1); INSERT INTO knowledge_pointer(singleton,active_release) VALUES(1,'pending')")
+  const response=await f.req('/ask',{question:'Giải thích OLTP'},h)
+  assert.equal(response.status,503)
+  assert.equal((await response.json()).reason,'knowledge_unavailable')
+  assert.equal(f.count(),0)
+})
+
+test('bilingual order identifier expands safely without rewriting unrelated batch queries',()=>{
+  assert.equal(studySearchQuery('Ngưỡng nào kích hoạt việc tạm dừng batch vì order ID trống?'),'Ngưỡng nào kích hoạt việc tạm dừng lô vì mã đơn bị thiếu?')
+  assert.equal(studySearchQuery('Batch processing khác streaming thế nào?'),'Batch processing khác streaming thế nào?')
+})
+
+test('lexical branch can answer alone with reranked evidence and safe timing',async()=>{
+  const f=fixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.env.RERANK_MODEL='rerank'
+  f.db.prepare('INSERT INTO chunks_fts VALUES (?,?,?,?,?,?)').run('oltp','oltp.md','OLTP','','OLTP ghi giao dịch.','{}')
+  const base=f.env.AI.run
+  f.env.AI.run=async(model,data)=>{
+    if(model==='emb')throw Error('secret evidence must never be logged')
+    if(model==='rerank')return {response:[{id:0,score:.95}]}
+    return base(model,data)
+  }
+  const res=await f.req('/ask',{question:'OLTP làm gì?'},h)
+  assert.equal(res.status,200)
+  assert.match(res.headers.get('Server-Timing'),/semantic;dur=\d+/)
+  assert.match(res.headers.get('Server-Timing'),/generation;dur=\d+/)
+  assert.match(res.headers.get('X-Request-ID'),/^[0-9a-f-]+$/)
+  const body=await res.json()
+  assert.equal(body.retrieval,'degraded');assert.equal(body.grounded,true)
+  assert.deepEqual(body.sources.map(x=>x.source),['oltp.md'])
+  assert.doesNotMatch(JSON.stringify(body),/secret evidence/)
+})
+test('semantic branch can answer alone with verified vector and no lexical backend',async()=>{
+  const f=fixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.env.RERANK_MODEL='rerank'
+  f.db.prepare('INSERT INTO chunks_fts VALUES (?,?,?,?,?,?)').run('oltp','oltp.md','OLTP','','OLTP ghi giao dịch.','{}')
+  const orig=f.env.DB.prepare
+  f.env.DB.prepare=sql=>{if(sql.includes(' MATCH ')) throw Error('FTS broken');return orig(sql)}
+  f.env.VECTORIZE={async query(){return{matches:[{score:.91,metadata:{chunk_id:'oltp'}}]}}}
+  const origAI=f.env.AI.run
+  f.env.AI.run=async(m,b)=>m==='rerank'?{response:[{id:0,score:.91}]}:origAI(m,b)
+  const res=await f.req('/ask',{question:'OLTP là gì?'},h)
+  assert.equal(res.status,200)
+  const d=await res.json()
+  assert.equal(d.retrieval,'degraded');assert.equal(d.sources[0].source,'oltp.md')
+})
+test('retrieval outage does not masquerade as missing knowledge',async()=>{
+  const f=fixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.env.AI.run=async()=>{throw Error('embedding offline')}
+  const res=await f.req('/ask',{question:'OLTP làm gì?'},h)
+  assert.equal(res.status,503)
+  const d=await res.json()
+  assert.equal(d.reason,'retrieval_unavailable');assert.equal(d.retrieval,'degraded');assert.equal(f.count(),0)
+})
+test('isolated FTS BM25 is unchanged when a different release is staged',()=>{
+  const f=fixture()
+  const schema=readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8')
+  f.db.exec(schema.replaceAll('chunks_fts','kb_fts_a'))
+  f.db.exec(schema.replaceAll('chunks_fts','kb_fts_b'))
+  const put=(table,id,content)=>f.db.prepare(`INSERT INTO ${table} VALUES(?,?,?,?,?,?)`).run(id,id+'.md',id,'',content,'{}')
+  put('kb_fts_a','a','alpha alpha juice');put('kb_fts_a','b','beta juice water')
+  const active=()=>f.db.prepare("SELECT chunk_id, bm25(kb_fts_a) score FROM kb_fts_a WHERE kb_fts_a MATCH 'alpha OR beta' ORDER BY score").all()
+  const before=active()
+  for(let i=0;i<40;i++)put('kb_fts_b','new-'+i,'alpha juice watermelon')
+  assert.deepEqual(active(),before)
+})
+
+test('verbatim excerpts cite every sentence without rewriting the evidence',()=>{
+  const original='Đồ thị lưu thực thể. Nó cũng lưu quan hệ.'
+  const cited=citeVerbatim(original,1)
+  assert.equal(cited,'Đồ thị lưu thực thể. [Source 1] Nó cũng lưu quan hệ. [Source 1]')
+  assert.equal(cited.replaceAll(' [Source 1]',''),original)
+})
