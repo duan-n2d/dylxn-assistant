@@ -38,3 +38,21 @@ section rather than requiring English terms in the question. On demo, “Kafka
 gồm?” answered from Apache Kafka's introduction, saved the excerpt, and reused it
 on an identical repeat. “Kafka gồm những gì?” found evidence but one model
 response failed the citation gate; the runtime did not save an invalid answer.
+
+## Structured evidence contract
+`WEB_EVIDENCE_CONTRACT=1` is the isolated demo's opt-in deploy setting for the
+web answer lane. The app assigns IDs to bounded passages before inference,
+requires valid passage IDs in one structured JSON response, then rebuilds
+display citations and compacts the cited sources. The model never transcribes quotes.
+Only successfully cited passages are eligible for web cache writes. If the
+contract fails after a credible source match, the app can show a reference
+without exposing the rejected model text or writing evidence to the cache.
+Checking that a passage was sent to the model is not an independent check
+that it entails the claim. Curated answers, GraphRAG routing, and release activation are
+unchanged. A rollback can set `WEB_EVIDENCE_CONTRACT=0` without a schema change.
+
+Live spot-check of the passage-ID contract (2026-12-13): “Kafka gồm những gì?”,
+SQL Server clustered-index count, and Airflow Deferrable Operators answered with
+cited cached passages. Airflow TaskFlow answered from its official tutorial and
+saved one new passage. An ambiguous term still returned no sources, and the
+Graph Engineer curated definition did not enter the web lane.

@@ -35,7 +35,8 @@
     "KNOWLEDGE_RELEASES": "1",
     "ASK_TELEMETRY": "1",
     "GRAPH_MODE": "trial",
-    "WEB_DOCS": "1"
+    "WEB_DOCS": "1",
+    "WEB_EVIDENCE_CONTRACT": "1"
   },
   "observability": {
     "enabled": true

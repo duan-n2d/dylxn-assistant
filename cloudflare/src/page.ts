@@ -203,13 +203,13 @@ $("question").onsubmit=async e=>{
   const payload={question:$("q").value,modelId:p?"temporary":selected,graph:!$("graphOption").hidden&&$("g").checked};
   if(p)payload.custom={provider:p.provider,model:p.model,key:p.key};
   $("result").hidden=false;const result=$("result").dataset;
-  for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained","webState","webSaved","webReused"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
+  for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained","webState","webSaved","webReused","webContract"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
   try{
     const d=await api("/ask",payload,headers=>{result.timing=headers.get("Server-Timing")||""});
     if(d.knowledgeRelease)result.release=d.knowledgeRelease;
     result.grounded=String(d.grounded);result.reason=d.reason||"";result.status="200";result.retrieval=d.retrieval||"";result.check=d.check||"";
     result.graphState=d.graph?.state||"";result.graphAdded=String(d.graph?.added||0);result.graphRetained=String(d.graph?.retained||0);
-    result.webState=d.web?.state||"";result.webSaved=String(d.web?.saved||0);result.webReused=String(d.web?.reused||0);
+    result.webContract=d.web?.contract||"";result.webState=d.web?.state||"";result.webSaved=String(d.web?.saved||0);result.webReused=String(d.web?.reused||0);
     renderSources(d.sources);
     renderAnswer(d.answer||"Model không trả về câu trả lời.",d.sources);
     $("by").textContent=d.reason==="definition"?"Trích trực tiếp từ tài liệu Dylxn.":d.reason==="no_relevant"?"Chưa tìm được nguồn đủ liên quan.":d.reason==="insufficient"?"Có tài liệu cùng chủ đề, nhưng không nêu chi tiết được hỏi.":d.reason==="reference_only"?"Đoạn tham khảo, không phải câu trả lời đã xác minh.":d.reason==="unverified"?"Model chưa trả về câu trả lời có thể đối chiếu.":"Model: "+providerName(d.provider)+" · "+d.model;

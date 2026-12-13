@@ -5,6 +5,7 @@ import { normalizeStudyQuestion, verifiedDefinition } from './faq'
 import { studySearchQuery } from './search-query'
 import { citationNumbers, citeVerbatim, readAnswer } from './answer'
 import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
+import { EVIDENCE_SYSTEM, evidencePacket, renderEvidenceAnswer, validateEvidenceAnswer } from './evidence-answer'
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
@@ -24,6 +25,7 @@ interface Env {
   ASK_TELEMETRY?: string
   GRAPH_MODE?: string
   WEB_DOCS?: string
+  WEB_EVIDENCE_CONTRACT?: string
   LLM_MODEL: string
   RETRIEVAL_LIMIT: string
   CONTEXT_MAX_CHARS: string
@@ -68,7 +70,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'web-overview-v13' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'web-evidence-v15' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -271,21 +273,36 @@ app.post('/ask', async (c) => {
     const selection=rankWeb(candidates,ranks.value)
     const web=buildGroundedContext(selection,5000)
     if(!web.sources.length)return noAnswer('no_match')
+    const contract=c.env.WEB_EVIDENCE_CONTRACT==='1'
     const reference=(check:string)=>{
-      if((selection[0]?.score??0)<0.65)return noAnswer('answer_unverified',check)
-      return output({answer:'Mình tìm được tài liệu chính thức, nhưng chưa tạo được câu trả lời có trích dẫn hợp lệ. Bạn có thể xem nguồn bên dưới.',
-        grounded:false,reason:'web_reference',check,sources:web.sources.slice(0,1),web:{state:'reference'}},200,'web_reference')
+      if(!contract&&(selection[0]?.score??0)<0.65)return noAnswer('answer_unverified',check)
+      return output({answer:'Mình tìm được tài liệu chính thức, nhưng chưa đối chiếu được câu trả lời với đoạn nguồn. Bạn có thể xem tài liệu bên dưới.',
+        grounded:false,reason:'web_reference',check,sources:web.sources.slice(0,1),web:{state:'reference',contract:contract?'evidence':'legacy'}},200,'web_reference')
     }
-    const answer=await trace.run('web_answer',profile?30000:32000,()=>generate(web.context,1400,true))
+    const packet=contract?evidencePacket(question,web.sources.map(({title,heading,source},i)=>({id:i+1,title,heading,source,body:web.bodies[i]}))):null
+    const answer=await trace.run('web_answer',profile?30000:32000,()=>{
+      if(!packet)return generate(web.context,1400,true)
+      const messages=[
+        {role:'system' as const,content:EVIDENCE_SYSTEM},
+        {role:'user' as const,content:packet.prompt},
+      ]
+      return profile?callExternal(profile,messages,1200):c.env.AI.run(c.env.LLM_MODEL,{
+        messages,max_tokens:1100,temperature:0,chat_template_kwargs:{enable_thinking:false},
+      })
+    })
     if(answer.status!=='ok')return reference(answer.status)
-    const result=readAnswer(answer.value,web.sources.length)
+    const result=packet?validateEvidenceAnswer(answer.value,packet.passages):readAnswer(answer.value,web.sources.length)
     if(result.status==='insufficient')return noAnswer('insufficient')
     if(result.status==='unverified')return reference(result.check)
-    const ids=new Set(citationNumbers(result.answer).map(i=>web.usedChunkIds[i-1]))
+    const rendered='claims' in result?renderEvidenceAnswer(result.claims,web.sources,packet!.passages):{
+      answer:result.answer,sources:web.sources,
+      sourceIds:citationNumbers(result.answer),
+    }
+    const ids=new Set(rendered.sourceIds.map(i=>web.usedChunkIds[i-1]))
     const cited=selection.filter(x=>ids.has(x.chunk_id))
     const write=await trace.run('web_save',1300,()=>saveWebEvidence(c.env.DB,cited))
-    return output({answer:result.answer,grounded:true,reason:'web_grounded',sources:web.sources,
-      web:{state:'answered',reused:cited.filter(x=>x.cached).length,saved:write.status==='ok'?write.value:0,
+    return output({answer:rendered.answer,grounded:true,reason:'web_grounded',sources:rendered.sources,
+      web:{state:'answered',contract:contract?'evidence':'legacy',reused:cited.filter(x=>x.cached).length,saved:write.status==='ok'?write.value:0,
         saveStatus:write.status}},200,'web_grounded')
   }
   if(!sources.length){

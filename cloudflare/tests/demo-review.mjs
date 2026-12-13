@@ -436,3 +436,65 @@ test('Kafka overview reuses the matching saved section through the ask route',as
   assert.equal(value.sources[0].source,url)
   assert.equal(fetchMock.mock.callCount(),0)
 })
+
+
+test('grounding packet only renders cited sources and remaps IDs without model-supplied quotes',async()=>{
+  const {evidencePacket,validateEvidenceAnswer,renderEvidenceAnswer}=await import('../src/evidence-answer.ts')
+  const bodies=['This unused but related source is not shown.','The consumer subscribes to a stream of records.','The producer publishes an event. It can also batch.']
+  const docs=bodies.map((body,i)=>({id:i+1,body,title:'Doc',heading:null,source:'doc'+i}))
+  const {passages,prompt}=evidencePacket('Question',docs)
+  assert.ok(prompt.includes('S3.2'))
+  const contract={status:'supported',claims:[
+    {text:'Producer ghi sự kiện.',evidenceIds:['S3.1']},
+    {text:'Consumer đọc sự kiện.',evidenceIds:['S2.1']},
+  ]}
+  const verified=validateEvidenceAnswer({response:JSON.stringify(contract)},passages)
+  assert.equal(verified.status,'supported')
+  const result=renderEvidenceAnswer(verified.claims,bodies.map((excerpt,i)=>({excerpt,id:i+1})),passages)
+  assert.deepEqual(result.sourceIds,[3,2])
+  assert.deepEqual(result.sources.map(x=>x.id),[3,2])
+  assert.equal(result.answer,'Producer ghi sự kiện. [Source 1]\nConsumer đọc sự kiện. [Source 2]')
+  assert.equal(result.sources[0].excerpt,'The producer publishes an event.')
+})
+
+test('grounding rejects IDs never sent, malformed inline citations and truncated inference',async()=>{
+  const {validateEvidenceAnswer,evidencePacket}=await import('../src/evidence-answer.ts')
+  const {passages}=evidencePacket('question',[{id:1,body:'Only one sentence was sent.',title:'A',source:'b',heading:null}])
+  const make=(evidenceIds,text='Producer ghi dữ liệu.')=>({response:{status:'supported',claims:[{text,evidenceIds}]}})
+  assert.equal(validateEvidenceAnswer(make(['S1.2']),passages).check,'citation')
+  assert.equal(validateEvidenceAnswer(make(['S2.1']),passages).check,'citation')
+  assert.equal(validateEvidenceAnswer(make(['S1.1'],'text [Source 7]'),passages).check,'format')
+  assert.equal(validateEvidenceAnswer({response:{status:'insufficient',claims:[]}},passages).status,'insufficient')
+  assert.equal(validateEvidenceAnswer({response:'SUPPORTED\nProse [Source 1]'},passages).check,'format')
+  assert.equal(validateEvidenceAnswer({...make(['S1.1']),finish_reason:'length'},passages).check,'truncated')
+})
+
+test('ask returns server-selected evidence; claiming an unsent ID does not produce an answer or write',async()=>{
+  const {req,env,db}=fixture()
+  db.exec(readFileSync(new URL('../migrations/0006_web_evidence.sql',import.meta.url),'utf8'))
+  env.WEB_DOCS='1';env.WEB_EVIDENCE_CONTRACT='1';env.RERANK_MODEL='rank'
+  const url='https://kafka.apache.org/intro/'
+  const excerpt='Producers publish events to topics.'
+  const evidence=excerpt+' Consumers read them. Topics are partitioned across brokers.'
+  db.prepare('INSERT INTO web_evidence VALUES (?,?,?,?,?)').run(url,'Kafka','Main Concepts and Terminology',evidence,Math.floor(Date.now()/1000))
+  let id='S1.1'
+  env.AI.run=async(model,input)=>{
+    if(model==='emb')return {data:[[1]]}
+    if(model==='rank')return {response:[{id:0,score:.91}]}
+    assert.ok(input.messages[1].content.includes(excerpt))
+    return {choices:[{message:{content:JSON.stringify({status:'supported',claims:[{text:'Producer ghi sự kiện vào topic.',evidenceIds:[id]}]})}}]}
+  }
+  const ask=()=>req('/ask',{question:'Kafka gồm?'},{Authorization:'Bearer test-fallback-key'}).then(r=>r.json())
+  const got=await ask()
+  assert.equal(got.reason,'web_grounded')
+  assert.equal(got.web.contract,'evidence')
+  assert.equal(got.web.reused,1)
+  assert.equal(got.answer,'Producer ghi sự kiện vào topic. [Source 1]')
+  assert.equal(got.sources[0].excerpt,excerpt)
+  id='S1.9'
+  const rejected=await ask()
+  assert.equal(rejected.reason,'web_reference')
+  assert.equal(rejected.check,'citation')
+  assert.equal(rejected.grounded,false)
+  assert.equal(db.prepare('SELECT content FROM web_evidence').get().content,evidence)
+})

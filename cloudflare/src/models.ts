@@ -29,11 +29,11 @@ export function temporaryProfile(raw: unknown): Profile | null {
   return supported(provider) && validModel(model) && validKey(key) ?
     {id:'temporary',name:'Model theo phiên',provider,model,key} : null
 }
-export async function callExternal(profile: Profile, messages: Message[]) {
+export async function callExternal(profile: Profile, messages: Message[], maxTokens=512) {
   const res = await fetch(routes[profile.provider], {
     method:'POST',redirect:'error',signal:AbortSignal.timeout(45000),
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+profile.key},
-    body:JSON.stringify({model:profile.model,messages,max_tokens:512,stream:false}),
+    body:JSON.stringify({model:profile.model,messages,max_tokens:maxTokens,stream:false}),
   })
   if (!res.ok) throw new Error('Provider HTTP '+res.status)
   return res.json()

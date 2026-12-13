@@ -44,6 +44,7 @@ export function fuse(semantic: Candidate[], keyword: Candidate[], limit: number)
 export function buildGroundedContext(chunks: Retrieved[], maxChars: number) {
   const sections: string[] = []
   const usedChunkIds: string[] = []
+  const bodies: string[] = []
   const sources: Array<Pick<Retrieved, 'title'|'heading'|'source'|'score'> & {excerpt: string}> = []
   let remaining = Math.max(0, Math.floor(maxChars))
   for (const chunk of chunks) {
@@ -58,9 +59,10 @@ export function buildGroundedContext(chunks: Retrieved[], maxChars: number) {
     sections.push(sep+header+included)
     remaining-=sep.length+header.length+included.length
     usedChunkIds.push(chunk.chunk_id)
+    bodies.push(included)
     sources.push({title:chunk.title,heading:chunk.heading,source:chunk.source,score:chunk.score,excerpt:included.slice(0,400)})
   }
-  return {context:sections.join(''),sources,usedChunkIds}
+  return {context:sections.join(''),sources,usedChunkIds,bodies}
 }
 
 export function buildContext(chunks: Retrieved[], maxChars: number): string {
