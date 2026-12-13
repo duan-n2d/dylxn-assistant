@@ -89,4 +89,4 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           env -u CLOUDFLARE_ACCOUNT_ID -u CF_ACCOUNT_ID \
-            ./node_modules/.bin/wrangler deploy --config wrangler.demo.json
+            ./node_modules/.bin/wrangler deploy --keep-vars --config wrangler.demo.json
