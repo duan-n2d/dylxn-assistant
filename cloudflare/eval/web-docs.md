@@ -117,3 +117,9 @@ and the same judge, not legacy inline citations. ETL (2.54 s), OLTP
 refused. SCD Type 2 did not pass verification (2.93 s, reference-only),
 and mixed Type 1/2/3 material was in the input. Standard remains the
 default; no slower retries are hidden within the fast trial.
+
+Round 10: for a single explicitly named variant, the fast branch can
+prioritize the matching section and exclude contradictory siblings from
+the same document family. SCD Type 2 passed in 2.71 s and OLTP in 2.83 s.
+A Type 2 vs Type 1 comparison intentionally was not filtered, but failed
+the semantic gate in fast mode; it should use the standard path instead.

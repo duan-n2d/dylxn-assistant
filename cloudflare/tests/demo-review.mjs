@@ -643,3 +643,13 @@ test('pinned definition anchors favor the exact defining passage, not a secondar
   assert.equal(primaryDefinition('Hybrid search là gì?',{...good,content:'**Lưu ý:** Hybrid search là phương pháp đi kèm với một số hệ thống.'}),null)
   assert.equal(primaryDefinition('Hybrid search là gì?',{...good,content:good.content+' [Source 9]'}),null)
 })
+
+test('single-version scoped fast candidates exclude same-family siblings without dropping contrasts or other documents',async()=>{
+  const {scopeCuratedVariant}=await import('../src/variant-scope.ts')
+  const row=(title,id,source='scd')=>({...makeRow(id,'passage'),title,source})
+  const inputs=[row('Type 1 SCD','old'),row('Type 2 SCD','wanted'),row('Type 3 SCD','other'),row('Type 1 CDC','another','cdc'),row('Unqualified context','u')]
+  assert.deepEqual(scopeCuratedVariant('SCD Type 2 lưu lịch sử thế nào?',inputs).map(x=>x.chunk_id),['wanted','another','u'])
+  assert.deepEqual(scopeCuratedVariant('SCD loại 2 lưu lịch sử thế nào?',inputs).map(x=>x.chunk_id),['wanted','another','u'])
+  assert.equal(scopeCuratedVariant('So sánh SCD Type 2 với Type 1',inputs),inputs)
+  assert.equal(scopeCuratedVariant('SCD Type 4 là gì?',inputs),inputs)
+})

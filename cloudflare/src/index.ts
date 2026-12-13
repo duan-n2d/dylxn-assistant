@@ -7,6 +7,7 @@ import { citationNumbers, citeVerbatim, readAnswer } from './answer'
 import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
 import { EVIDENCE_SYSTEM, evidencePacket, evidenceResponseFormat, renderEvidenceAnswer, validateEvidenceAnswer } from './evidence-answer'
 import { VERIFIER, SUPPORT_THRESHOLD, verificationInput, scoresFor } from './claim-verifier'
+import { scopeCuratedVariant } from './variant-scope'
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
@@ -74,7 +75,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-evidence-trial-v23' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-variant-trial-v24' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -257,7 +258,8 @@ app.post('/ask', async (c) => {
   const chunks=(c.env.RERANK_MODEL||degraded)
     ?selectRelevant(rerank?pool:baseline,rerank,limit)
     :baseline.slice(0,limit)
-  const {context,sources,usedChunkIds,bodies}=buildGroundedContext(chunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
+  const selectedChunks=fastCurated?scopeCuratedVariant(question,chunks):chunks
+  const {context,sources,usedChunkIds,bodies}=buildGroundedContext(selectedChunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
   graph.retained=usedChunkIds.filter(x=>graphOnly.has(x)).length
   if(graph.added&&!graph.retained)graph.state='not_retained'
   const generate=(evidence:string,maxTokens:number,webFallback=false,signal?:AbortSignal)=>{
