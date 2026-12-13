@@ -22,7 +22,7 @@ export function validateTarget(account, database) {
 }
 
 export function validateResources(config) {
-  if (config.name !== 'dylxn-assistant-demo-1212' ||
+  if (config.name !== 'assistant' ||
       config.d1_databases?.length !== 1 ||
       config.d1_databases[0].binding !== 'DB' ||
       config.d1_databases[0].database_name !== 'dylxn_demo_1212' ||
@@ -54,6 +54,7 @@ function selfTest() {
   assert.throws(() => validateTarget(template.account_id, template.d1_databases[0].database_id), /unpinned account/)
   for (const changed of [
     {...template, name: 'dylxn-assistant'},
+    {...template, name: 'dylxn-assistant-demo-1212'},
     {...template, d1_databases: [...template.d1_databases, {binding: 'EXTRA'}]},
     {...template, vectorize: [{binding: 'VECTORIZE', index_name: 'dylxn-knowledge'}]},
     {...template, vars: {...template.vars, KNOWLEDGE_RELEASES: '0'}},
