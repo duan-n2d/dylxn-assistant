@@ -1,7 +1,7 @@
 import {writeFileSync} from 'node:fs'
 import {holdoutCases,validateHoldout,gradeHoldout} from './check-holdout.mjs'
 
-const base='https://dylxn-assistant-demo-1212.dylxn-app.workers.dev'
+const base='https://assistant.dylxn-app.workers.dev'
 const [output,release,...extra]=process.argv.slice(2)
 const token=process.env.DYLXN_DEMO_APP_TOKEN
 if(!output||!/^kb-[a-f0-9]{16}$/.test(release??'')||extra.length||!token){
