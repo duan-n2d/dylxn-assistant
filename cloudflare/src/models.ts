@@ -49,11 +49,15 @@ export async function callFallback(profile:Profile,question:string,signal:AbortS
       // Explicit bounded search; no client-side tool execution or link fetching.
       ...(profile.provider==='openrouter'?{max_tool_calls:1,tools:[{type:'openrouter:web_search',parameters:{engine:'exa',max_results:3,max_uses:1}}]}:{}),
     }),
-  })
-  if(!response.ok)throw new Error('Fallback provider HTTP '+response.status)
-  const payload=await response.json() as {choices?:Array<{finish_reason?:string;message?:{content?:unknown;annotations?:unknown}}> }
+  }).catch(()=>null)
+  if(!response)return {state:'transport' as const}
+  if(!response.ok)return {state:'provider_http' as const,httpStatus:response.status}
+  const payload=await response.json().catch(()=>null) as {error?:{code?:unknown};choices?:Array<{finish_reason?:string;message?:{content?:unknown;annotations?:unknown}}> }|null
+  const code=payload?.error?.code
+  if(typeof code==='number'&&Number.isInteger(code)&&code>=400&&code<=599)return {state:'provider_http' as const,httpStatus:code}
   const choice=payload?.choices?.[0], raw=choice?.message?.content
-  if(choice?.finish_reason!=='stop'||typeof raw!=='string'||!raw.trim()||raw.length>16000)return null
+  if(choice?.finish_reason!=='stop'||typeof raw!=='string'||!raw.trim()||raw.length>16000)
+    return {state:choice?.finish_reason==='length'?'truncated' as const:'invalid' as const}
   // Only API annotations are candidate references. Model text never creates source records.
   const refs: Array<{title:string;source:string;heading:null;excerpt:string;origin:'provider'}>=[]
   const seen=new Set<string>()
@@ -71,5 +75,5 @@ export async function callFallback(profile:Profile,question:string,signal:AbortS
       if(refs.length>=5)break
     }catch{continue}
   }
-  return {answer:raw.trim(),sources:refs}
+  return {state:'answered' as const,answer:raw.trim(),sources:refs}
 }

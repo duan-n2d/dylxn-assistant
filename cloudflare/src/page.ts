@@ -55,6 +55,18 @@ input[type=checkbox]{display:inline;width:auto;margin:0 .35rem .9rem 0}button.pr
 const $=id=>document.getElementById(id);
 const state={saved:[],custom:new Map(),serial:0,invite:null,pairUrl:null,pairUntil:0,pairTimer:null};
 const providerName=p=>({cloudflare:"Cloudflare",gemini:"Google Gemini",openrouter:"OpenRouter"}[p]||p);
+function fallbackFailure(f){
+  const prefix=" API dự phòng ("+providerName(f.provider)+"): ";
+  if(f.state==="provider_http"){
+    const code=f.httpStatus;
+    const messages={400:"Nhà cung cấp không chấp nhận yêu cầu hoặc cấu hình tìm web.",401:"Nhà cung cấp không chấp nhận API key.",402:"Không đủ credit hoặc đã chạm hạn mức chi tiêu của key.",403:"Key hoặc tài khoản không có quyền gọi model/công cụ này.",404:"Không tìm thấy model hoặc đường gọi API.",429:"Đã chạm giới hạn lượt gọi. Vui lòng đợi trước khi thử lại.",503:"Nhà cung cấp hiện không có endpoint khả dụng."};
+    return prefix+"HTTP "+code+". "+(messages[code]||"Nhà cung cấp từ chối hoặc gặp lỗi khi xử lý yêu cầu.");
+  }
+  if(f.state==="timeout"||f.state==="budget")return prefix+"hết thời gian xử lý.";
+  if(f.state==="transport")return prefix+"không kết nối được với nhà cung cấp.";
+  if(f.state==="truncated")return prefix+"câu trả lời bị cắt trước khi hoàn thành.";
+  return prefix+"phản hồi trống hoặc không hợp lệ.";
+}
 function updateInfo(){
   const id=$("model").value,p=state.custom.get(id)||state.saved.find(x=>x.id===id);
   const fallbackId=$("fallbackModel").value,f=state.custom.get(fallbackId)||state.saved.find(x=>x.id===fallbackId);
@@ -238,7 +250,7 @@ $("question").onsubmit=async e=>{
     else if(d.web?.state)$("by").textContent="Chưa xác minh được câu trả lời từ nguồn web.";
     if(d.reason==="api_fallback")$("by").textContent="API dự phòng: "+providerName(d.provider)+" · "+d.model+". "+
       (d.fallback?.state==="provider_references"?"Nguồn do nhà cung cấp trả về; Dylxn chưa kiểm chứng.":"Model không trả nguồn kiểm chứng được. ")+" Không ghi vào kho.";
-    else if(d.fallback?.state)$("by").textContent+=" API dự phòng chưa trả lời được. Kiểm tra key, model hoặc hạn mức.";
+    else if(d.fallback?.state)$("by").textContent+=fallbackFailure(d.fallback);
     else if(!fallbackId&&(d.reason==="no_relevant"||d.reason==="insufficient"||d.reason==="web_reference"))$("by").textContent+=" Bạn có thể chọn model API dự phòng ở trên.";
     if(d.curatedRoute==="contrast")$("by").textContent+=" Dùng chế độ chuẩn để đối chiếu các biến thể.";
     if(d.retrieval==="degraded")$("by").textContent+=" Đang dùng kết quả tìm kiếm dự phòng.";

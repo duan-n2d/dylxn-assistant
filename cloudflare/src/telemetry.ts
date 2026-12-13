@@ -2,7 +2,7 @@
 type Stage = 'snapshot'|'faq'|'semantic'|'keyword'|'graph'|'rerank'|'generation'|'curated_verify'|'web'|'web_rank'|'web_answer'|'web_verify'|'web_save'|'api_fallback'
 type Failure = 'error'|'timeout'|'budget'
 export type Attempt<T> = {status:'ok';value:T}|{status:Failure}
-type Phase = {ms:number;status:'ok'|Failure}
+type Phase = {ms:number;status:'ok'|Failure;providerStatus?:number}
 
 export class AskTrace {
   readonly id=crypto.randomUUID()
@@ -12,6 +12,14 @@ export class AskTrace {
   constructor(budgetMs=42000) {this.budgetMs=budgetMs}
 
   remainingMs() { return Math.max(0,Math.floor(this.budgetMs-(performance.now()-this.start))) }
+
+  recordFallbackHttpError(status:number) {
+    const phase=this.stages.api_fallback
+    if(phase&&Number.isInteger(status)&&status>=400&&status<=599){
+      phase.status='error'
+      phase.providerStatus=status
+    }
+  }
 
   async run<T>(name:Stage,ms:number,fn:(signal:AbortSignal)=>Promise<T>, minUsefulMs=1, reserveMs=0):Promise<Attempt<T>> {
     const remaining=Math.max(0,this.remainingMs()-reserveMs)

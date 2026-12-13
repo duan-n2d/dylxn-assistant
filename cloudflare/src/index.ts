@@ -292,11 +292,13 @@ app.post('/ask', async (c) => {
       if(!fallback||degraded)return output(candidate,200,String(candidate.reason))
       // Intentionally send only the question, not the retrieved private context.
       const reply=await trace.run('api_fallback',18500,signal=>callFallback(fallback,question,signal),3500)
-      if(reply.status!=='ok'||!reply.value)return output({...candidate,
-        fallback:{state:reply.status==='ok'?'invalid':reply.status}},200,String(candidate.reason))
-      return output({...candidate,...reply.value,provider:fallback.provider,model:fallback.model,
+      const result=reply.status==='ok'?reply.value:{state:reply.status}
+      if(result.state==='provider_http')trace.recordFallbackHttpError(result.httpStatus)
+      if(result.state!=='answered')return output({...candidate,
+        fallback:{...result,provider:fallback.provider}},200,String(candidate.reason))
+      return output({...candidate,answer:result.answer,sources:result.sources,provider:fallback.provider,model:fallback.model,
         reason:'api_fallback',grounded:false,
-        fallback:{state:reply.value.sources.length?'provider_references':'unverified'}},200,'api_fallback')
+        fallback:{state:result.sources.length?'provider_references':'unverified'}},200,'api_fallback')
     }
     if(c.env.WEB_DOCS!=='1'||!c.env.RERANK_MODEL||degraded)return afterMiss(base)
     const noAnswer=(state:string,check?:string)=>afterMiss({...base,check,web:{state}})
