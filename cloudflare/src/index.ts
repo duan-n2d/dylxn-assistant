@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { buildGroundedContext, buildMatchQuery, fuse, SYSTEM_PROMPT, userPrompt, type Candidate } from './rag'
 import { PAGE } from './page'
-import { normalizeStudyQuestion, verifiedDefinition } from './faq'
+import { normalizeStudyQuestion, primaryDefinition, verifiedDefinition } from './faq'
 import { studySearchQuery } from './search-query'
 import { citationNumbers, citeVerbatim, readAnswer } from './answer'
 import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
@@ -74,7 +74,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-latency-trial-v21' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'primary-definition-v22' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -201,15 +201,22 @@ app.post('/ask', async (c) => {
   if(!profile && normalizeStudyQuestion(question).endsWith(' là gì')) {
     const table=lexicalTable(active)
     const faq=await trace.run('faq',2500,()=>c.env.DB.prepare(
-      `SELECT chunk_id,source,title,heading,content FROM ${table} WHERE ${table} MATCH ? AND source LIKE 'knowledge/Dylxn/%' LIMIT 15`
+      `SELECT chunk_id,source,title,heading,content FROM ${table} WHERE ${table} MATCH ? ${active?'':"AND source LIKE 'knowledge/Dylxn/%'"} ORDER BY bm25(${table}),chunk_id LIMIT 24`
     ).bind(buildMatchQuery(question)??'""').all<Row>())
-    if(faq.status==='ok')for(const row of faq.value.results){
-      const exact=verifiedDefinition(question,{...row,score:1})
-      if(exact)return output({
-        provider:'library',model:'Dylxn study guide',answer:citeVerbatim(exact,1),
-        grounded:true,reason:'definition',
-        sources:[{title:row.title,source:row.source,heading:row.heading||null,score:1,excerpt:exact}],
-      },200,'definition')
+    if(faq.status==='ok'){
+      const rows=faq.value.results.map(row=>({...row,score:1}))
+      const special=rows.map(row=>({row,text:verifiedDefinition(question,row)})).find(x=>x.text)
+      const matches=active?rows.map(row=>({row,text:primaryDefinition(question,row)})).filter(x=>x.text):[]
+      const unique=new Set(matches.map(x=>x.text))
+      const choice=special??(unique.size===1?matches[0]:null)
+      if(choice?.text){
+        const {row,text}=choice
+        return output({
+          provider:'library',model:'Dylxn study guide',answer:citeVerbatim(text,1),
+          grounded:true,reason:'definition',
+          sources:[{title:row.title,source:row.source,heading:row.heading||null,score:1,excerpt:text}],
+        },200,'definition')
+      }
     }
   }
   const limit=Math.min(8,Math.max(1,Number(c.env.RETRIEVAL_LIMIT)||5))

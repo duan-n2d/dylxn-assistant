@@ -101,3 +101,12 @@ SCD fast answered with correct source in 4.37 s; the standard result was not
 captured rather than claiming a win. OLTP fast lost citation (1.86 s vs
 standard 5.10 s supported), and Hybrid fast refused (1.43 s vs standard
 15.19 s answering from a secondary chapter). Do not promote the fast mode.
+
+Round 8: D1 confirmed that the Hybrid Search chapter existed and led the
+literal lexical retrieval; the later selection had dropped it. A
+version-pinned, exact title-and-scope definition can now be extracted from
+its explicit lead paragraph before inference. It does not cross scopes or
+treat a mention as a definition. Hybrid took 47–59 ms on the demo and cited
+the primary chapter, vs 15.19 s and a secondary source previously. The
+default live answer rubric passed 9/9 on the same release; remaining
+generated curated answers took 9.53–19.00 s for the positive cases.

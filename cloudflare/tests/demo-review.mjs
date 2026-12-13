@@ -626,3 +626,14 @@ test('curated fast mode alters only the built-in model when gated and requested'
   assert.equal((await ask(true)).curatedMode,'standard')
   assert.equal(options.chat_template_kwargs,undefined)
 })
+
+test('pinned definition anchors favor the exact defining passage, not a secondary mention',async()=>{
+  const {primaryDefinition}=await import('../src/faq.ts')
+  const good={source:'knowledge/Engineering/rag-pipeline.md',title:'Hybrid Search',heading:'',content:'**Hybrid search** kết hợp dense retrieval với sparse retrieval rồi trộn kết quả.',chunk_id:'a',score:0}
+  assert.match(primaryDefinition('Hybrid search trong RAG là gì?',good),/^Hybrid search kết hợp/)
+  assert.equal(primaryDefinition('Hybrid search trong Kafka là gì?',good),null)
+  assert.equal(primaryDefinition('Hybrid search triển khai thế nào?',good),null)
+  assert.equal(primaryDefinition('Hybrid search là gì?',{...good,title:'GraphRAG'}),null)
+  assert.equal(primaryDefinition('Hybrid search là gì?',{...good,content:'**Lưu ý:** Hybrid search là phương pháp đi kèm với một số hệ thống.'}),null)
+  assert.equal(primaryDefinition('Hybrid search là gì?',{...good,content:good.content+' [Source 9]'}),null)
+})
