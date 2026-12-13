@@ -21,7 +21,7 @@ def require(condition,message):
         raise AssertionError(message)
 
 def require_demo_target(config):
-    require(config.get('name')=='dylxn-assistant-demo-1212','Unexpected Worker target')
+    require(config.get('name')=='assistant','Unexpected Worker target')
     dbs=config.get('d1_databases',[])
     indices=config.get('vectorize',[])
     require(len(dbs)==1 and len(indices)==1,'Expected exactly one demo database and vector index')
