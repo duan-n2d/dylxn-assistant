@@ -1,5 +1,5 @@
 /** Per-request diagnostics: fixed stage names, durations and status only. */
-type Stage = 'snapshot'|'faq'|'semantic'|'keyword'|'rerank'|'generation'
+type Stage = 'snapshot'|'faq'|'semantic'|'keyword'|'graph'|'rerank'|'generation'
 type Failure = 'error'|'timeout'
 export type Attempt<T> = {status:'ok';value:T}|{status:Failure}
 type Phase = {ms:number;status:'ok'|Failure}

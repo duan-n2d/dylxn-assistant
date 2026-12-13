@@ -11,3 +11,4 @@ node --test tests/*.mjs
 python3 -m unittest discover -s tests -p 'test_*.py'
 node eval/measure-retrieval.mjs
 node eval/check-answer-quality.mjs
+python3 eval/prepare-demo-graph.py

@@ -6,7 +6,7 @@ export const PAGE = `<!doctype html>
 body{max-width:48rem;margin:2rem auto;padding:0 1rem}header{display:flex;align-items:center;justify-content:space-between;gap:.75rem}h1{margin:.1rem 0;font-size:1.9rem}p{margin:.45rem 0 1rem}.card{background:white;border:1px solid #dce1eb;border-radius:14px;padding:1.15rem;margin:1rem 0}
 label{display:block;font-weight:650}textarea,input,select{display:block;width:100%;box-sizing:border-box;font:inherit;padding:.6rem;border:1px solid #a0abc1;border-radius:8px;margin:.3rem 0 .8rem;background:white;color:#1a2440}
 button{font:inherit;font-weight:650;padding:.55rem 1rem;border-radius:8px;border:1px solid #9aa8c0;background:white;color:#1a2440;cursor:pointer}
-button.primary{background:#2448ae;color:white;border-color:#2448ae}button:disabled{cursor:wait;opacity:.6}[hidden]{display:none!important}.row{display:flex;gap:.55rem;flex-wrap:wrap}.muted{color:#4b566f;font-size:.92rem}.status{min-height:1.5rem}.answer{white-space:pre-wrap;overflow-wrap:anywhere}li{margin:.4rem 0}a{color:#2448ae}.source-details{overflow-wrap:anywhere}.source-details p{margin:.35rem 0 .65rem}.source-details summary{cursor:pointer}.example{margin:.4rem 0 .8rem} @media(max-width:480px){body{margin:1.1rem auto;padding:0 .75rem}.card{padding:.85rem}h1{font-size:1.55rem}button{min-height:44px}#ask,#openInvite{width:100%}}
+input[type=checkbox]{display:inline;width:auto;margin:0 .35rem .9rem 0}button.primary{background:#2448ae;color:white;border-color:#2448ae}button:disabled{cursor:wait;opacity:.6}[hidden]{display:none!important}.row{display:flex;gap:.55rem;flex-wrap:wrap}.muted{color:#4b566f;font-size:.92rem}.status{min-height:1.5rem}.answer{white-space:pre-wrap;overflow-wrap:anywhere}li{margin:.4rem 0}a{color:#2448ae}.source-details{overflow-wrap:anywhere}.source-details p{margin:.35rem 0 .65rem}.source-details summary{cursor:pointer}.example{margin:.4rem 0 .8rem} @media(max-width:480px){body{margin:1.1rem auto;padding:0 .75rem}.card{padding:.85rem}h1{font-size:1.55rem}button{min-height:44px}#ask,#openInvite{width:100%}}
 </style></head><body>
 <header><div><h1>Dylxn Assistant</h1><p class="muted">Hỏi đáp từ kho tài liệu Dylxn</p></div><button id="out" type="button" hidden>Đăng xuất</button></header>
 <section class="card" id="gate"><p id="status" class="status" role="status">Đang kiểm tra đăng nhập…</p><button id="openInvite" class="primary" type="button" hidden>Mở phiên Dylxn</button></section>
@@ -43,7 +43,8 @@ button.primary{background:#2448ae;color:white;border-color:#2448ae}button:disabl
 <button data-question="SCD Type 2 lưu lịch sử thế nào?" type="button">SCD Type 2</button>
 <button data-question="Hybrid search trong RAG là gì?" type="button">Hybrid search</button>
 <button data-question="OLTP là gì?" type="button">OLTP</button>
-</div><button id="ask" class="primary" type="submit">Hỏi</button>
+</div><label id="graphOption" class="muted" hidden><input id="g" type="checkbox"> Thử tìm thêm qua quan hệ (GraphRAG)</label>
+<button id="ask" class="primary" type="submit">Hỏi</button>
 </form>
 <section id="result" class="card" hidden aria-live="polite">
 <div id="a" class="answer"></div><p id="by" class="muted"></p><div id="sourceBox" hidden><h2>Nguồn gửi cho model</h2><ol id="sources"></ol></div>
@@ -84,7 +85,9 @@ function takeInvite(){
 async function start(){
   takeInvite();
   try{
-    state.saved=(await api("/models")).models;
+    const config=await api("/models");
+    state.saved=config.models;
+    $("graphOption").hidden=config.graphTrial!==true;
     state.invite=null;
     $("openInvite").hidden=true;
     $("gate").hidden=true;$("main").hidden=false;$("out").hidden=false;
@@ -188,18 +191,21 @@ $("out").onclick=async()=>{state.custom.clear();clearPair();try{await api("/logo
 $("question").onsubmit=async e=>{
   e.preventDefault();
   const selected=$("model").value,p=state.custom.get(selected);
-  const payload={question:$("q").value,modelId:p?"temporary":selected};
+  const payload={question:$("q").value,modelId:p?"temporary":selected,graph:!$("graphOption").hidden&&$("g").checked};
   if(p)payload.custom={provider:p.provider,model:p.model,key:p.key};
   $("result").hidden=false;const result=$("result").dataset;
-  for(const key of ["release","grounded","reason","status","retrieval","timing","check"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
+  for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
   try{
     const d=await api("/ask",payload,headers=>{result.timing=headers.get("Server-Timing")||""});
     if(d.knowledgeRelease)result.release=d.knowledgeRelease;
     result.grounded=String(d.grounded);result.reason=d.reason||"";result.status="200";result.retrieval=d.retrieval||"";result.check=d.check||"";
+    result.graphState=d.graph?.state||"";result.graphAdded=String(d.graph?.added||0);result.graphRetained=String(d.graph?.retained||0);
     renderSources(d.sources);
     renderAnswer(d.answer||"Model không trả về câu trả lời.",d.sources);
     $("by").textContent=d.reason==="definition"?"Trích trực tiếp từ tài liệu Dylxn.":d.reason==="no_relevant"?"Chưa tìm được nguồn đủ liên quan.":d.reason==="insufficient"?"Có tài liệu cùng chủ đề, nhưng không nêu chi tiết được hỏi.":d.reason==="reference_only"?"Đoạn tham khảo, không phải câu trả lời đã xác minh.":d.reason==="unverified"?"Model chưa trả về câu trả lời có thể đối chiếu.":"Model: "+providerName(d.provider)+" · "+d.model;
     if(d.retrieval==="degraded")$("by").textContent+=" Đang dùng kết quả tìm kiếm dự phòng.";
+    if(d.graph?.retained)$("by").textContent+=" GraphRAG đã bổ sung "+d.graph.retained+" đoạn nguồn.";
+    else if(payload.graph)$("by").textContent+=" GraphRAG không thêm nguồn cho câu này.";
   }catch(e){
     $("a").textContent=e.message||"Không kết nối được.";
     result.status=String(e.httpStatus||0);

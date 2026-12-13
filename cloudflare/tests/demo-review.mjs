@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import vm from 'node:vm'
+import { isRelationshipQuestion, relatedChunkIds } from '../src/graph.ts'
 import { studySearchQuery } from '../src/search-query.ts'
 import { citeVerbatim, readAnswer } from '../src/answer.ts'
 import { accessClaims, signAccess } from '../src/access.ts'
@@ -20,6 +21,7 @@ const fixture=()=>{
   db.exec(readFileSync(new URL('../migrations/0002_login.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('../migrations/0003_pair_links.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('../migrations/0004_knowledge_releases.sql',import.meta.url),'utf8'))
+  db.exec(readFileSync(new URL('../migrations/0005_knowledge_graph.sql',import.meta.url),'utf8'))
   let inference=0
   const env={
     APP_TOKEN:'test-fallback-key',INVITE_SIGNING_KEY:'test-hmac-key',
@@ -279,4 +281,74 @@ test('verbatim excerpts cite every sentence without rewriting the evidence',()=>
   const cited=citeVerbatim(original,1)
   assert.equal(cited,'Đồ thị lưu thực thể. [Source 1] Nó cũng lưu quan hệ. [Source 1]')
   assert.equal(cited.replaceAll(' [Source 1]',''),original)
+})
+
+const graphQuestion='dbt snapshot liên quan thế nào đến surrogate key?'
+const exampleEdge={edge_id:'edge',from_aliases:'["dbt snapshot"]',to_aliases:'["surrogate key"]',chunk_id:'graph-evidence'}
+test('graph routing is one hop with two explicit anchors; no expansion for definitions or absent concepts',()=>{
+  assert.equal(isRelationshipQuestion('dbt snapshot là gì?'),false)
+  assert.deepEqual(relatedChunkIds(graphQuestion,[exampleEdge],new Set()).ids,['graph-evidence'])
+  assert.deepEqual(relatedChunkIds('dbt snapshot liên quan thế nào đến giấc ngủ?',[exampleEdge],new Set()).ids,[])
+  assert.deepEqual(relatedChunkIds(graphQuestion,[exampleEdge],new Set(['graph-evidence'])),{anchored:1,ids:[]})
+  const many=[0,1,2,3].map(i=>({...exampleEdge,chunk_id:String(i)}))
+  assert.deepEqual(relatedChunkIds(graphQuestion,many,new Set()).ids,['0','1'])
+})
+function graphFixture() {
+  const f=fixture()
+  const A='kb-aaaaaaaaaaaaaaaa',D='kb-bbbbbbbbbbbbbbbb'
+  f.env.KNOWLEDGE_RELEASES='1';f.env.GRAPH_MODE='trial';f.env.RERANK_MODEL='rerank';f.env.CONTEXT_MAX_CHARS='1000'
+  const schema=readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8')
+  for(const [id,status] of [[A,'verified'],[D,'staged']]){
+    f.db.prepare('INSERT INTO knowledge_releases(id,manifest_sha,namespace,expected_count,status) VALUES(?,?,?,?,?)').run(id,'fake',id,1,status)
+    f.db.exec(schema.replaceAll('chunks_fts','kb_fts_'+id.slice(3)))
+    f.db.prepare('INSERT INTO knowledge_graph_revisions VALUES (?,?,?,?)').run(id,'graph-1',1,1)
+    f.db.prepare('INSERT INTO knowledge_graph_active VALUES (?,?)').run(id,'graph-1')
+  }
+  f.db.prepare('INSERT INTO knowledge_pointer(singleton,active_release) VALUES(1,?)').run(A)
+  const put=(id,title,content,rel,fts)=>{
+    for(const t of fts?['chunks_fts','kb_fts_'+rel.slice(3)]:['chunks_fts'])
+      f.db.prepare(`INSERT INTO ${t} VALUES (?,?,?,?,?,?)`).run(id,id+'.md',title,'',content,'{}')
+    f.db.prepare('INSERT INTO knowledge_membership VALUES (?,?)').run(rel,id)
+  }
+  put('base','dbt snapshot','dbt snapshot giữ lịch sử dữ liệu.',A,true)
+  put('graph-evidence','Định danh phiên bản','Khóa định danh một phiên bản được tạo từ định danh khách và thời gian hiệu lực.',A,false)
+  put('other-release','Chưa xuất bản','Nội dung không thuộc bản đang dùng.',D,false)
+  for(const [release,chunk] of [[A,'graph-evidence'],[D,'other-release']])
+    f.db.prepare('INSERT INTO knowledge_graph_edges VALUES (?,?,?,?,?,?,?)').run(release,'graph-1',exampleEdge.edge_id,exampleEdge.from_aliases,'based_on',exampleEdge.to_aliases,chunk)
+  f.env.VECTORIZE={async query(){return {matches:[{score:.89,metadata:{chunk_id:'base'}}]}}}
+  const base=f.env.AI.run
+  f.env.AI.run=async(m,b)=>m==='rerank'?{response:b.contexts.map((_,id)=>({id,score:.95-id*.1}))}:base(m,b)
+  return f
+}
+test('graph opt-in adds only same-release evidence, never replaces the baseline pool',async()=>{
+  const f=graphFixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  const base=await(await f.req('/ask',{question:graphQuestion},h)).json()
+  assert.equal(base.graph.state,'off')
+  assert.deepEqual(base.sources.map(x=>x.source),['base.md'])
+  const result=await(await f.req('/ask',{question:graphQuestion,graph:true},h)).json()
+  assert.equal(result.graph.added,1);assert.equal(result.graph.retained,1)
+  assert.deepEqual(result.sources.map(x=>x.source),['base.md','graph-evidence.md'])
+})
+test('graph failure falls back to baseline; a weak graph candidate is not sent to generation',async()=>{
+  const f=graphFixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  const original=f.env.AI.run
+  f.env.AI.run=async(m,b)=>m==='rerank'?{response:[{id:0,score:.91},{id:1,score:.05}]}:original(m,b)
+  const weak=await(await f.req('/ask',{question:graphQuestion,graph:true},h)).json()
+  assert.equal(weak.graph.state,'not_retained')
+  assert.deepEqual(weak.sources.map(x=>x.source),['base.md'])
+  const prep=f.env.DB.prepare
+  f.env.DB.prepare=(sql)=>{if(sql.includes('knowledge_graph_active')) throw Error('graph unavailable');return prep(sql)}
+  const result=await(await f.req('/ask',{question:graphQuestion,graph:true},h)).json()
+  assert.equal(result.graph.state,'unavailable')
+  assert.equal(result.retrieval,'complete')
+  assert.deepEqual(result.sources.map(x=>x.source),['base.md'])
+})
+
+test('a graph candidate outside the context budget is not recorded as used',async()=>{
+  const f=graphFixture(),h={Authorization:'Bearer '+f.env.APP_TOKEN}
+  f.env.CONTEXT_MAX_CHARS='180'
+  const result=await(await f.req('/ask',{question:graphQuestion,graph:true},h)).json()
+  assert.equal(result.graph.added,1)
+  assert.equal(result.graph.retained,0)
+  assert.deepEqual(result.sources.map(x=>x.source),['base.md'])
 })

@@ -5,6 +5,7 @@ import { normalizeStudyQuestion, verifiedDefinition } from './faq'
 import { studySearchQuery } from './search-query'
 import { citeVerbatim, readAnswer } from './answer'
 import { AskTrace } from './telemetry'
+import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
 import { accessClaims, accessNonce, fromCookie, sessionAge, sessionCookie, signAccess } from './access'
 import { callExternal, savedProfiles, temporaryProfile } from './models'
@@ -20,6 +21,7 @@ interface Env {
   RERANK_MODEL?: string
   KNOWLEDGE_RELEASES?: string
   ASK_TELEMETRY?: string
+  GRAPH_MODE?: string
   LLM_MODEL: string
   RETRIEVAL_LIMIT: string
   CONTEXT_MAX_CHARS: string
@@ -64,7 +66,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'release-qa-v8.1' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'graph-trial-v9' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -117,7 +119,7 @@ const requireAccess = async (c: import('hono').Context<{Bindings:Env}>, next: im
 }
 app.use('/ask',requireAccess)
 app.use('/models',requireAccess)
-app.get('/models',(c)=>c.json({models:[
+app.get('/models',(c)=>c.json({graphTrial:c.env.GRAPH_MODE==='trial',models:[
   {id:'cloudflare',name:'Cloudflare · Gemma (mặc định)',provider:'cloudflare',model:c.env.LLM_MODEL},
   ...savedProfiles(c.env.MODEL_PROFILES).map(({id,name,provider,model})=>({id,name,provider,model})),
 ]}))
@@ -160,7 +162,7 @@ async function keywordCandidates(env: Env, question: string, limit: number, acti
 }
 
 app.post('/ask', async (c) => {
-  const body = await c.req.json<{ question?: unknown; modelId?: unknown; custom?: unknown }>().catch(() => ({ question: undefined, modelId: undefined, custom: undefined }))
+  const body = await c.req.json<{ question?: unknown; modelId?: unknown; custom?: unknown; graph?: unknown }>().catch(() => ({ question: undefined, modelId: undefined, custom: undefined, graph: undefined }))
   const question = typeof body.question === 'string' ? body.question.trim() : ''
   if (!question || question.length > 2000) return c.json({ detail: 'question is required (max 2000 chars)' }, 422)
 
@@ -172,13 +174,14 @@ app.post('/ask', async (c) => {
   const trace=new AskTrace()
   let active:Snapshot|null=null
   let degraded=false
+  const graph={state:body.graph===true?'not_applicable':'off',added:0,retained:0}
   const provider=profile?.provider??'cloudflare'
   const model=profile?.model??c.env.LLM_MODEL
   const output=(body:Record<string,unknown>,status:200|502|503,outcome:string)=>{
     c.header('X-Request-ID',trace.id)
     c.header('Server-Timing',trace.finish(outcome,status,active?.id??null,
       typeof body.provider==='string'?body.provider:provider,Array.isArray(body.sources)?body.sources.length:0,c.env.ASK_TELEMETRY==='1'))
-    return c.json({provider,model,knowledgeRelease:active?.id,retrieval:degraded?'degraded':'complete',...body},status)
+    return c.json({provider,model,knowledgeRelease:active?.id,retrieval:degraded?'degraded':'complete',graph,...body},status)
   }
   const unavailable=(reason:string,detail:string,status:502|503=503)=>output({
     detail,reason,grounded:false,sources:[],
@@ -208,7 +211,20 @@ app.post('/ask', async (c) => {
     trace.run('keyword',4000,()=>keywordCandidates(c.env,searchQuestion===question?question:question+' '+searchQuestion,candidates,active)),
   ])
   degraded=semantic.status!=='ok'||keyword.status!=='ok'
-  const pool=fuse(semantic.status==='ok'?semantic.value:[],keyword.status==='ok'?keyword.value:[],RERANK_LIMIT)
+  const baseline=fuse(semantic.status==='ok'?semantic.value:[],keyword.status==='ok'?keyword.value:[],RERANK_LIMIT)
+  let pool=baseline
+  const graphOnly=new Set<string>()
+  if(body.graph===true && c.env.GRAPH_MODE==='trial' && c.env.RERANK_MODEL && active && !degraded &&
+     baseline.length && isRelationshipQuestion(question)){
+    const release=active.id
+    const attempt=await trace.run('graph',1400,()=>expandGraph(c.env.DB,release,question,new Set(baseline.map(x=>x.chunk_id))))
+    if(attempt.status==='ok'){
+      graph.state=attempt.value.state
+      graph.added=attempt.value.candidates.length
+      for(const x of attempt.value.candidates)graphOnly.add(x.chunk_id)
+      pool=[...baseline,...attempt.value.candidates]
+    }else graph.state='unavailable'
+  }
   let rerank:RelevanceScore[]|undefined
   if(c.env.RERANK_MODEL && pool.length) {
     const score=await trace.run('rerank',8500,()=>c.env.AI.run(c.env.RERANK_MODEL!,{
@@ -222,8 +238,12 @@ app.post('/ask', async (c) => {
   }
   // During an outage require relevance evidence; never feed unfiltered results
   // from the remaining branch merely to avoid an error.
-  const chunks=(c.env.RERANK_MODEL||degraded)?selectRelevant(pool,rerank,limit):pool.slice(0,limit)
-  const {context,sources}=buildGroundedContext(chunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
+  const chunks=(c.env.RERANK_MODEL||degraded)
+    ?selectRelevant(rerank?pool:baseline,rerank,limit)
+    :baseline.slice(0,limit)
+  const {context,sources,usedChunkIds}=buildGroundedContext(chunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
+  graph.retained=usedChunkIds.filter(x=>graphOnly.has(x)).length
+  if(graph.added&&!graph.retained)graph.state='not_retained'
   if(!sources.length){
     if(degraded)return unavailable('retrieval_unavailable','Một phần tìm kiếm tạm thời bị gián đoạn. Chưa thể kết luận kho không có tài liệu.')
     return output({answer:'Tài liệu hiện tại không đủ thông tin để trả lời.',grounded:false,reason:'no_relevant',sources:[]},200,'no_relevant')

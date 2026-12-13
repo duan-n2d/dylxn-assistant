@@ -33,7 +33,8 @@
     "CONTEXT_MAX_CHARS": "12000",
     "RERANK_MODEL": "@cf/baai/bge-reranker-base",
     "KNOWLEDGE_RELEASES": "1",
-    "ASK_TELEMETRY": "1"
+    "ASK_TELEMETRY": "1",
+    "GRAPH_MODE": "trial"
   },
   "observability": {
     "enabled": true

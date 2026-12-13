@@ -1,0 +1,31 @@
+{
+  "entities": {
+    "scd2":["scd type 2","type 2 scd"],
+    "dbt_snapshot":["dbt snapshot"],
+    "valid_time":["thời gian hiệu lực","valid_from","valid_to","dbt_valid_from","dbt_valid_to"],
+    "surrogate":["surrogate key","khóa thay thế","khoá thay thế"],
+    "natural":["natural key","khóa tự nhiên","khoá tự nhiên"],
+    "hybrid":["hybrid search","tìm kiếm lai"],
+    "reranker":["reranker","re-ranking","xếp hạng lại"],
+    "keyword":["từ khóa","keyword","bm25"],
+    "semantic":["ngữ nghĩa","semantic search","vector search"],
+    "graphrag":["graphrag","graph rag"],
+    "knowledge_graph":["knowledge graph","đồ thị tri thức"],
+    "ontology":["ontology","bản thể luận"]
+  },
+  "edges": [
+    {"from":"scd2","rel":"implemented_by","to":"dbt_snapshot","title":"Type 2 SCD với dbt snapshot","evidence":["toàn bộ lịch sử","Chạy `dbt snapshot`"]},
+    {"from":"dbt_snapshot","rel":"records","to":"valid_time","title":"Type 2 SCD với dbt snapshot","evidence":["dbt_valid_from","dbt_valid_to"]},
+    {"from":"dbt_snapshot","rel":"provides_version_input_for","to":"surrogate","title":"Type 2 SCD với dbt snapshot","evidence":["đọc từ snapshot","tạo surrogate key"]},
+    {"from":"dbt_snapshot","rel":"provides_version_input_for","to":"surrogate","title":"Surrogate Key — cách generate surrogate key (dbt, DuckDB, Iceberg)","evidence":["generate_surrogate_key","dbt_valid_from"]},
+    {"from":"valid_time","rel":"provides_version_input_for","to":"surrogate","title":"Type 2 SCD với dbt snapshot","evidence":["dbt_valid_from","tạo surrogate key"]},
+    {"from":"valid_time","rel":"provides_version_input_for","to":"surrogate","title":"Surrogate Key — cách generate surrogate key (dbt, DuckDB, Iceberg)","evidence":["generate_surrogate_key","dbt_valid_from"]},
+    {"from":"scd2","rel":"version_can_use","to":"surrogate","title":"Surrogate Key — cách generate surrogate key (dbt, DuckDB, Iceberg)","evidence":["SCD Type 2","customer_sk"]},
+    {"from":"scd2","rel":"not_uniquely_identified_by","to":"natural","title":"Natural Key (khoá tự nhiên) — natural keys vs surrogate keys","evidence":["Không đủ để định danh row","SCD Type 2"]},
+    {"from":"hybrid","rel":"includes","to":"keyword","title":"Hybrid Search","evidence":["BM25","vector"]},
+    {"from":"hybrid","rel":"includes","to":"semantic","title":"Hybrid Search","evidence":["BM25","vector"]},
+    {"from":"hybrid","rel":"candidates_can_use","to":"reranker","title":"Re-ranking Models (Reranker, Cross-encoder)","evidence":["candidates","reranker"]},
+    {"from":"graphrag","rel":"uses","to":"knowledge_graph","title":"GraphRAG","evidence":["knowledge graph"]},
+    {"from":"knowledge_graph","rel":"may_follow","to":"ontology","title":"Knowledge Graph","evidence":["ontology"]}
+  ]
+}
