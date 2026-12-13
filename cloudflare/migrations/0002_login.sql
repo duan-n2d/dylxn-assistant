@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS used_demo_invites (nonce TEXT PRIMARY KEY);

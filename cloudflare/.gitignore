@@ -1,3 +1,11 @@
 ﻿node_modules/
 .wrangler/
 .dev.vars
+
+# Dot demo local state and credentials
+.demo-home/
+.dylxn-demo-*
+demo-dist/
+wrangler.demo.json
+
+__pycache__/

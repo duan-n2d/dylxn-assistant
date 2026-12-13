@@ -1,0 +1,69 @@
+{
+  "kind":"synthetic-authored-regression-fixtures",
+  "cases":[
+    {
+      "id":"graph-engineer","status":200,
+      "body":{
+        "grounded":true,
+        "reason":"definition",
+        "answer":"Graph Engineer thường xây dựng và vận hành hệ thống lưu và truy vấn các thực thể cùng quan hệ giữa chúng [Source 1].",
+        "sources":[{"title":"Graph Engineer là gì?","source":"knowledge/Dylxn/graph-engineer-vi.md"}]
+      }
+    },
+    {
+      "id":"scd-type-2","status":200,
+      "body":{
+        "grounded":true,
+        "answer":"SCD Type 2 thêm một bản ghi mới khi thuộc tính thay đổi [Source 2]. Bản ghi có valid_from và valid_to để truy vấn đúng phiên bản [Source 2].",
+        "sources":[
+          {"title":"Type 1 SCD — overwrite giá trị cũ (dbt, MERGE INTO, Iceberg)","source":"knowledge/Data Modeling & dbt/04-slowly-changing-dimensions-scd.md"},
+          {"title":"Type 2 SCD với dbt snapshot","source":"knowledge/Data Modeling & dbt/04-slowly-changing-dimensions-scd.md"}
+        ]
+      }
+    },
+    {
+      "id":"etl-vs-elt","status":200,
+      "body":{
+        "grounded":true,
+        "answer":"ETL biến đổi dữ liệu trước khi nạp vào kho [Source 1]. ELT nạp dữ liệu thô trước rồi biến đổi ngay trong kho [Source 1].",
+        "sources":[{"title":"ETL vs ELT — so sánh và khi nào dùng cái nào","source":"knowledge/Data Modeling & dbt/06-etl-elt-analytics-engineering.md"}]
+      }
+    },
+    {
+      "id":"hybrid-search","status":200,
+      "body":{
+        "grounded":true,
+        "answer":"Hybrid search kết hợp tìm kiếm từ khóa như BM25 và tìm kiếm ngữ nghĩa bằng vector [Source 1].",
+        "sources":[{"title":"Hybrid Search","source":"knowledge/AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md"}]
+      }
+    },
+    {
+      "id":"oltp","status":200,
+      "body":{
+        "grounded":true,
+        "answer":"OLTP là xử lý giao dịch trực tuyến, tối ưu giao dịch nhỏ với độ trễ thấp [Source 1].",
+        "sources":[{"title":"OLTP và OLAP","source":"sample-oltp.md"}]
+      }
+    },
+    {
+      "id":"moc-17-bilingual","status":200,
+      "body":{
+        "grounded":true,
+        "answer":"Giữ lô nếu có hơn 7 dòng thiếu mã đơn [Source 1].",
+        "sources":[{"title":"Kiểm tra dữ liệu thử","source":"sample-moc-17.md"}]
+      }
+    },
+    {
+      "id":"unsupported-related-moc-owner","status":200,
+      "body":{"grounded":false,"reason":"insufficient","answer":"Tài liệu hiện tại không đủ thông tin để trả lời.","sources":[]}
+    },
+    {
+      "id":"unsupported-related-graph-salary","status":200,
+      "body":{"grounded":false,"reason":"insufficient","answer":"Tài liệu hiện tại không đủ thông tin để trả lời.","sources":[]}
+    },
+    {
+      "id":"unsupported-deja-vu","status":200,
+      "body":{"grounded":false,"reason":"no_relevant","answer":"Tài liệu hiện tại không đủ thông tin để trả lời.","sources":[]}
+    }
+  ]
+}

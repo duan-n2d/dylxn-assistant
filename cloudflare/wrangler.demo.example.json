@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "assistant",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "account_id": "00000000000000000000000000000011",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dylxn_demo_1212",
+      "database_id": "00000000-0000-4000-8000-000000000011",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vectorize": [
+    {
+      "binding": "VECTORIZE",
+      "index_name": "dylxn-knowledge-demo-1212"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "EMBEDDING_MODEL": "@cf/baai/bge-m3",
+    "LLM_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "RETRIEVAL_LIMIT": "5",
+    "CONTEXT_MAX_CHARS": "12000",
+    "RERANK_MODEL": "@cf/baai/bge-reranker-base",
+    "KNOWLEDGE_RELEASES": "1",
+    "ASK_TELEMETRY": "1",
+    "GRAPH_MODE": "trial",
+    "WEB_DOCS": "1",
+    "WEB_EVIDENCE_CONTRACT": "1",
+    "WEB_VERIFY_CLAIMS": "1",
+    "WEB_NATIVE_JSON": "1",
+    "CURATED_FAST_MODE": "trial"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "secrets": {
+    "required": [
+      "APP_TOKEN",
+      "INVITE_SIGNING_KEY"
+    ]
+  }
+}

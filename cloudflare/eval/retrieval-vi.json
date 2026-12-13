@@ -1,0 +1,213 @@
+{
+  "documents": [
+    {
+      "id": "sample-oltp",
+      "title": "OLTP và OLAP",
+      "content": "OLTP (Online Transaction Processing) là xử lý giao dịch trực tuyến: ghi và cập nhật nhiều giao dịch nhỏ với độ trễ thấp và đảm bảo tính nhất quán. Ví dụ: tạo đơn hàng, trừ tồn kho hoặc cập nhật số dư. OLAP thì dùng để phân tích và tổng hợp dữ liệu."
+    },
+    {
+      "id": "sample-moc-17",
+      "title": "Kiểm tra dữ liệu thử",
+      "content": "Mộc-17: giữ lô nếu hơn 7 dòng thiếu mã đơn."
+    },
+    {
+      "id": "fixture-olap",
+      "title": "OLAP và kho phân tích",
+      "content": "OLAP (Online Analytical Processing) dùng để phân tích tổng hợp dữ liệu lịch sử trong kho dữ liệu. Ví dụ: tính tổng doanh thu theo quý và theo vùng. Kho phân tích tối ưu truy vấn đọc nhiều hàng, không phục vụ cập nhật giao dịch từng đơn hàng."
+    },
+    {
+      "id": "fixture-kafka",
+      "title": "Kafka consumer offset",
+      "content": "Trong Kafka, consumer offset là vị trí đã đọc của một consumer group trong một partition. Commit offset giúp consumer khôi phục tiến độ đọc khi khởi động lại. Mỗi partition có offset riêng."
+    }
+  ],
+  "queries": [
+    {
+      "set": "calibration",
+      "id": "c-oltp",
+      "question": "OLTP là gì?",
+      "expected": [
+        "sample-oltp"
+      ]
+    },
+    {
+      "set": "calibration",
+      "id": "c-oltp-para",
+      "question": "Hệ thống nào phù hợp để ghi nhiều giao dịch nhỏ với độ trễ thấp?",
+      "expected": [
+        "sample-oltp"
+      ]
+    },
+    {
+      "set": "calibration",
+      "id": "c-moc",
+      "question": "Mộc-17 bị giữ khi thiếu bao nhiêu mã đơn?",
+      "expected": [
+        "sample-moc-17"
+      ]
+    },
+    {
+      "set": "calibration",
+      "id": "c-moc-para",
+      "question": "Ngưỡng nào kích hoạt việc tạm dừng batch vì order ID trống?",
+      "expected": [
+        "sample-moc-17"
+      ]
+    },
+    {
+      "set": "calibration",
+      "id": "c-olap",
+      "question": "Tính doanh thu theo quý và vùng thuộc kiểu xử lý nào?",
+      "expected": [
+        "fixture-olap"
+      ]
+    },
+    {
+      "set": "calibration",
+      "id": "c-kafka",
+      "question": "Kafka consumer offset dùng để làm gì?",
+      "expected": [
+        "fixture-kafka"
+      ]
+    },
+    {
+      "set": "calibration",
+      "id": "c-ood-weather",
+      "question": "Thời tiết Đà Nẵng ngày mai ra sao?",
+      "expected": []
+    },
+    {
+      "set": "calibration",
+      "id": "c-ood-k8s",
+      "question": "Kubernetes dùng liveness probe để làm gì?",
+      "expected": []
+    },
+    {
+      "set": "holdout",
+      "id": "h-oltp-acronym",
+      "question": "Giải thích OLTP bằng ví dụ thực tế.",
+      "expected": [
+        "sample-oltp"
+      ]
+    },
+    {
+      "set": "holdout",
+      "id": "h-oltp-para",
+      "question": "Nếu phải trừ số lượng hàng ngay lúc khách mua, mình nên dùng kiểu hệ thống nào?",
+      "expected": [
+        "sample-oltp"
+      ]
+    },
+    {
+      "set": "holdout",
+      "id": "h-moc-para",
+      "question": "Khi nào dừng lô thử vì bản ghi không có định danh đơn hàng?",
+      "expected": [
+        "sample-moc-17"
+      ]
+    },
+    {
+      "set": "holdout",
+      "id": "h-olap-para",
+      "question": "Muốn xem doanh số tổng hợp từ dữ liệu lịch sử thì dùng loại xử lý nào?",
+      "expected": [
+        "fixture-olap"
+      ]
+    },
+    {
+      "set": "holdout",
+      "id": "h-kafka-para",
+      "question": "Nhóm đọc Kafka ghi lại vị trí nào để lần sau đọc tiếp?",
+      "expected": [
+        "fixture-kafka"
+      ]
+    },
+    {
+      "set": "holdout",
+      "id": "h-compare",
+      "question": "Phân biệt OLTP và OLAP: trường hợp nào ghi giao dịch, trường hợp nào dùng phân tích tổng hợp?",
+      "expected": [
+        "sample-oltp",
+        "fixture-olap"
+      ]
+    },
+    {
+      "set": "holdout",
+      "id": "h-ood-ui",
+      "question": "Đổi ngôn ngữ giao diện OnePlus sang tiếng Việt thế nào?",
+      "expected": []
+    },
+    {
+      "set": "holdout",
+      "id": "h-ood-sql",
+      "question": "Làm thế nào để thu hồi quyền SELECT trong PostgreSQL?",
+      "expected": []
+    },
+    {
+      "set": "validation",
+      "id": "v-oltp-order",
+      "question": "Khi tạo đơn, cần cập nhật số dư thật nhanh. Đây là ví dụ về hệ thống gì?",
+      "expected": [
+        "sample-oltp"
+      ]
+    },
+    {
+      "set": "validation",
+      "id": "v-olap-query",
+      "question": "Báo cáo tổng doanh thu theo vùng trong kho lịch sử dùng mô hình xử lý nào?",
+      "expected": [
+        "fixture-olap"
+      ]
+    },
+    {
+      "set": "validation",
+      "id": "v-kafka-restart",
+      "question": "Sau khi khởi động lại consumer đọc tiếp từ đâu trong Kafka?",
+      "expected": [
+        "fixture-kafka"
+      ]
+    },
+    {
+      "set": "validation",
+      "id": "v-moc-limit",
+      "question": "Mộc-17 có 8 dòng thiếu mã đơn thì có giữ lô không?",
+      "expected": [
+        "sample-moc-17"
+      ]
+    },
+    {
+      "set": "validation",
+      "id": "v-ood-airflow",
+      "question": "Airflow truyền dữ liệu giữa các task qua XCom thế nào?",
+      "expected": []
+    },
+    {
+      "set": "validation",
+      "id": "v-ood-iceberg",
+      "question": "Iceberg xử lý thay đổi schema khi đổi tên cột ra sao?",
+      "expected": []
+    },
+    {
+      "set": "validation",
+      "id": "v-ood-travel",
+      "question": "Cần mang gì khi đi du lịch Đà Lạt?",
+      "expected": []
+    },
+    {
+      "set": "validation",
+      "id": "v-compare",
+      "question": "So sánh mục đích của OLTP với OLAP: ví dụ cập nhật đơn hàng và báo cáo quý.",
+      "expected": [
+        "sample-oltp",
+        "fixture-olap"
+      ]
+    }
+  ],
+  "answerChecks": [
+    {
+      "id": "related-but-unsupported",
+      "question": "Ai có quyền phê duyệt chạy lại lô Mộc-17 sau khi bị giữ?",
+      "expected": "không đủ thông tin"
+    }
+  ]
+}

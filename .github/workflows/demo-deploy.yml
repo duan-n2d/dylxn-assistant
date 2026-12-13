@@ -1,0 +1,92 @@
+name: Deploy Dylxn demo code (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type DEPLOY-DEMO-CODE to deploy only the demo Worker.
+        required: true
+        type: string
+      expected_sha:
+        description: Full commit SHA expected on the selected demo branch.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dylxn-demo-code-deploy
+  cancel-in-progress: false
+
+jobs:
+  dispatch_gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the explicit request before any credentials are available
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          test "$GITHUB_REPOSITORY" = 'duan-n2d/dylxn-assistant'
+          test "$GITHUB_REF" = 'refs/heads/dylxn-demo-hardening'
+          test "$CONFIRMATION" = 'DEPLOY-DEMO-CODE'
+          test "$EXPECTED_SHA" = "$GITHUB_SHA"
+
+  qa:
+    needs: dispatch_gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: bash ops/deploy-demo.sh --check
+
+  deploy_demo_code:
+    needs: qa
+    runs-on: ubuntu-latest
+    environment: cloudflare-dylxn-demo
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - run: npm ci
+      - name: Preflight pinned demo identity
+        env:
+          DYLXN_DEMO_ENABLE_CODE_DEPLOY: ${{ vars.DYLXN_DEMO_ENABLE_CODE_DEPLOY }}
+          DYLXN_DEMO_ACCOUNT_ID: ${{ secrets.DYLXN_DEMO_ACCOUNT_ID }}
+          DYLXN_DEMO_DATABASE_ID: ${{ secrets.DYLXN_DEMO_DATABASE_ID }}
+        run: |
+          test "$DYLXN_DEMO_ENABLE_CODE_DEPLOY" = "true"
+          node ops/demo-config.mjs materialize wrangler.demo.json
+          node ops/demo-config.mjs verify wrangler.demo.json
+      - name: Deploy only the pinned demo Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.DYLXN_DEMO_CODE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          env -u CLOUDFLARE_ACCOUNT_ID -u CF_ACCOUNT_ID \
+            ./node_modules/.bin/wrangler deploy --keep-vars --config wrangler.demo.json

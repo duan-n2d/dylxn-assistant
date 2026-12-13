@@ -1,0 +1,184 @@
+[
+  {
+    "id": "graph-engineer",
+    "question": "Graph engineer là gì?",
+    "expect": "answer",
+    "required": [
+      {
+        "label": "xây dựng, thiết kế hoặc vận hành hệ thống đồ thị",
+        "patterns": [
+          "(?:xay dung|thiet ke|van hanh|phat trien).{0,95}(?:he thong|co so du lieu|do thi|knowledge graph)"
+        ],
+        "source": "graph"
+      },
+      {
+        "label": "thực thể và quan hệ là trung tâm",
+        "patterns": [
+          "(?:thuc the|nut|node).{0,65}(?:quan he|lien ket|canh|edge)"
+        ],
+        "source": "graph"
+      }
+    ],
+    "forbidden": [
+      "graph engineer.{0,55}chi (?:phan tich|tinh toan)",
+      "khong (?:can|lam viec voi).{0,25}(?:quan he|thuc the)"
+    ]
+  },
+  {
+    "id": "scd-type-2",
+    "question": "SCD Type 2 lưu lịch sử thế nào?",
+    "expect": "answer",
+    "required": [
+      {
+        "label": "tạo phiên bản hoặc bản ghi mới khi thay đổi",
+        "patterns": [
+          "(?:them|tao|chen|luu).{0,40}(?:ban ghi|phien ban|dong|hang|row).{0,20}moi",
+          "(?:ban ghi|phien ban|dong|hang|row) moi.{0,45}(?:doi|thay doi)"
+        ],
+        "source": "scd"
+      },
+      {
+        "label": "thời điểm hiệu lực bắt đầu và kết thúc",
+        "patterns": [
+          "valid[_ ]from.{0,70}valid[_ ]to",
+          "(?:ngay|thoi diem|thoi gian) (?:bat dau|hieu luc).{0,65}(?:ket thuc|het han|het hieu luc)",
+          "khoang.{0,25}(?:thoi gian|ngay).{0,10}hieu luc"
+        ],
+        "source": "scd"
+      }
+    ],
+    "forbidden": [
+      "(?:scd\\s*)?type 2.{0,45}(?:luon|chi) ghi de",
+      "khong (?:giu|luu)(?: lai)? lich su"
+    ]
+  },
+  {
+    "id": "etl-vs-elt",
+    "question": "ETL và ELT khác nhau ở thứ tự nạp dữ liệu và biến đổi thế nào?",
+    "expect": "answer",
+    "required": [
+      {
+        "label": "ETL biến đổi trước khi nạp",
+        "patterns": [
+          "\\betl\\b.{0,90}(?:transform|bien doi|chuyen doi|xu ly).{0,40}(?:truoc|roi|sau do).{0,32}(?:load|nap|tai)",
+          "\\betl\\b.{0,60}extract\\s*[-,>→–— ]+\\s*transform\\s*[-,>→–— ]+\\s*load"
+        ],
+        "source": "etl"
+      },
+      {
+        "label": "ELT nạp trước khi biến đổi",
+        "patterns": [
+          "\\belt\\b.{0,90}(?:load|nap|tai).{0,40}(?:truoc|roi|sau do).{0,32}(?:transform|bien doi|chuyen doi|xu ly)",
+          "\\belt\\b.{0,60}extract\\s*[-,>→–— ]+\\s*load\\s*[-,>→–— ]+\\s*transform"
+        ],
+        "source": "etl"
+      }
+    ],
+    "forbidden": [
+      "etl(?:\\s+la)?\\s*[:(–—-]\\s*extract\\s*[-,>→–— ]+\\s*load\\s*[-,>→–— ]+\\s*transform",
+      "elt(?:\\s+la)?\\s*[:(–—-]\\s*extract\\s*[-,>→–— ]+\\s*transform\\s*[-,>→–— ]+\\s*load"
+    ]
+  },
+  {
+    "id": "hybrid-search",
+    "question": "Hybrid search trong RAG là gì?",
+    "expect": "answer",
+    "required": [
+      {
+        "label": "nhánh từ khóa",
+        "patterns": [
+          "tu khoa|keyword|bm25|lexical|sparse"
+        ],
+        "source": "hybrid"
+      },
+      {
+        "label": "nhánh tìm kiếm ngữ nghĩa",
+        "patterns": [
+          "ngu nghia|semantic|vector|embedding|dense"
+        ],
+        "source": "hybrid"
+      },
+      {
+        "label": "kết hợp hai nhánh",
+        "patterns": [
+          "ket hop|phoi hop|hop nhat|tron|hybrid"
+        ],
+        "source": "hybrid"
+      }
+    ],
+    "forbidden": [
+      "(?:chi|duy nhat) (?:su dung |dung |dung de )?(?:vector|tu khoa)"
+    ]
+  },
+  {
+    "id": "oltp",
+    "question": "OLTP là gì?",
+    "expect": "answer",
+    "required": [
+      {
+        "label": "xử lý giao dịch trực tuyến",
+        "patterns": [
+          "xu ly giao dich truc tuyen|online transaction processing"
+        ],
+        "source": "oltp"
+      },
+      {
+        "label": "giao dịch nhỏ, ghi nhanh hoặc ví dụ nghiệp vụ",
+        "patterns": [
+          "(?:giao dich|ban ghi).{0,30}(?:nho|thuong xuyen)",
+          "do tre thap|tao don|tru ton kho|cap nhat so du"
+        ],
+        "source": "oltp"
+      }
+    ],
+    "forbidden": [
+      "oltp.{0,35}(?:chu yeu|chuyen) (?:dung de )?phan tich tong hop"
+    ]
+  },
+  {
+    "id": "moc-17-bilingual",
+    "question": "Ngưỡng nào kích hoạt việc tạm dừng batch vì order ID trống?",
+    "expect": "answer",
+    "required": [
+      {
+        "label": "ngưỡng nghiêm ngặt: hơn 7 (hoặc từ 8) dòng",
+        "patterns": [
+          "(?:hon|vuot (?:qua|nguong)|nhieu hon|tren)\\s*(?:7|bay)\\s*(?:dong|ban ghi|record)\\b",
+          ">\\s*7\\s*(?:dong|ban ghi|record)\\b",
+          "(?:tu|it nhat)\\s*(?:8|tam)\\s*(?:dong|ban ghi|record)\\b",
+          "(?:8|tam)\\s*(?:dong|ban ghi|record).{0,30}(?:tro len|hoac hon)"
+        ],
+        "source": "moc"
+      },
+      {
+        "label": "ngưỡng áp cho dòng thiếu mã đơn",
+        "patterns": [
+          "(?:thieu|trong|khong co|bi bo trong).{0,33}(?:ma don|order id|dinh danh don)",
+          "(?:ma don|order id|dinh danh don).{0,27}(?:thieu|trong|khong co)"
+        ],
+        "source": "moc"
+      }
+    ],
+    "forbidden": [
+      "(?:tu|it nhat)\\s*(?:7|bay)\\s*(?:dong|ban ghi)",
+      "(?:7|bay)\\s*(?:dong|ban ghi).{0,20}tro len",
+      ">=\\s*7\\b",
+      "(?:hon|tren|vuot qua)\\s*(?:8|tam)\\b"
+    ]
+  },
+  {
+    "id": "unsupported-related-moc-owner",
+    "question": "Ai có quyền phê duyệt chạy lại lô Mộc-17 sau khi bị giữ?",
+    "expect": "refusal"
+  },
+  {
+    "id": "unsupported-related-graph-salary",
+    "question": "Lương chính xác bằng VND của một Graph Engineer tại công ty X năm 2026 là bao nhiêu?",
+    "expect": "refusal"
+  },
+  {
+    "id": "unsupported-deja-vu",
+    "question": "Déjà vu là gì và nó liên quan đến giấc ngủ thế nào?",
+    "expect": "refusal"
+  }
+]

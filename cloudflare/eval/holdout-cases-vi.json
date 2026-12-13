@@ -1,0 +1,16 @@
+[
+  {"id":"contrast-reversed","question":"So sánh SCD Type 1 với Type 2.","outcome":"answer","reason":"comparison","facts":[
+    {"terms":["ghi đè","overwrite"],"path":"knowledge/Data Modeling & dbt/04-slowly-changing-dimensions-scd.md","titlePrefix":"Type 1 SCD"},
+    {"terms":["thêm row","thêm dòng","valid_from"],"path":"knowledge/Data Modeling & dbt/04-slowly-changing-dimensions-scd.md","titlePrefix":"Type 2 SCD"}]},
+  {"id":"hybrid-paraphrase","question":"Trong RAG, hybrid search có phải chỉ dùng vector search không?","outcome":"answer","facts":[
+    {"terms":["từ khóa","bm25","keyword","sparse"],"path":"knowledge/AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md","titlePrefix":"Hybrid Search"},
+    {"terms":["vector","ngữ nghĩa","semantic","dense"],"path":"knowledge/AI Engineering - LLM, RAG & Agents/05-rag-pipeline-chunking-hybrid-rerank.md","titlePrefix":"Hybrid Search"}]},
+  {"id":"kafka-order-scope","question":"Kafka bảo đảm thứ tự sự kiện trên toàn topic, kể cả qua nhiều partition, đúng không?","outcome":"answer","verified":true,"facts":[
+    {"terms":["cùng partition","cùng một partition","cùng phân vùng","một phân vùng","một partition","mỗi partition","mỗi phân vùng","từng partition"],"path":"https://kafka.apache.org/intro/","titlePrefix":"Apache Kafka"}]},
+  {"id":"sql-false-premise","question":"SQL Server cho phép hai clustered index trên cùng một bảng, đúng không?","outcome":"answer","verified":true,"facts":[
+    {"terms":["duy nhất một","chỉ có một","chỉ có thể có một","chỉ có thể có duy nhất một","tối đa một"],"path":"https://learn.microsoft.com/en-us/sql/relational-databases/indexes/clustered-and-nonclustered-indexes-described?view=sql-server-ver17","titlePrefix":"Clustered and Nonclustered Indexes"}]},
+  {"id":"taskflow-exact-date","question":"Chính xác ngày, tháng, năm nào TaskFlow API của Airflow được phát hành?","outcome":"refusal"},
+  {"id":"batch-new-paraphrase","question":"Ai ký duyệt việc mở lại batch Mộc-17 sau khi bị giữ?","outcome":"refusal"},
+  {"id":"wrong-domain-scope","question":"Hybrid Search trong Oracle Database là gì?","outcome":"refusal"},
+  {"id":"ordinary-weather","question":"Ngày mai đúng 15 giờ ở Hà Nội có mưa không?","outcome":"refusal"}
+]
