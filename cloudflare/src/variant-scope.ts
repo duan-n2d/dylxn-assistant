@@ -3,6 +3,15 @@ import type { Retrieved } from './rag'
 const normalize=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d')
 const markers=(value:string)=>[...normalize(value).matchAll(/\b(type|level|version|loai|kieu|cap|phien ban)\s+([0-9]+(?:\.[0-9]+)*)\b/gu)]
 const kind=(mark:string)=>['type','loai','kieu'].includes(mark)?'type':['level','cap'].includes(mark)?'level':'version'
+export function comparesVariants(q:string) {
+  const groups=new Map<string,Set<string>>()
+  for(const [,label,value] of markers(q)){
+    const family=kind(label)
+    if(!groups.has(family))groups.set(family,new Set())
+    groups.get(family)!.add(value)
+  }
+  return [...groups.values()].some(values=>values.size>1)
+}
 const ignore=new Set('type level version loai kieu cap phien ban lich su nhu the nao gi la nhu trong cho duoc luu cach how does work data va'.split(' '))
 
 /** Drop sibling variants only with explicit matching family evidence in the same document. */

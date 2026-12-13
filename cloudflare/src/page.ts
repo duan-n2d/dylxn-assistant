@@ -204,13 +204,13 @@ $("question").onsubmit=async e=>{
   if(new URLSearchParams(location.search).get("curated_mode")==="fast")payload.fastCurated=true;
   if(p)payload.custom={provider:p.provider,model:p.model,key:p.key};
   $("result").hidden=false;const result=$("result").dataset;
-  for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained","webState","webSaved","webReused","webContract","verification","curatedMode"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
+  for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained","webState","webSaved","webReused","webContract","verification","curatedMode","curatedRoute"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
   try{
     const d=await api("/ask",payload,headers=>{result.timing=headers.get("Server-Timing")||""});
     if(d.knowledgeRelease)result.release=d.knowledgeRelease;
     result.grounded=String(d.grounded);result.reason=d.reason||"";result.status="200";result.retrieval=d.retrieval||"";result.check=d.check||"";
     result.graphState=d.graph?.state||"";result.graphAdded=String(d.graph?.added||0);result.graphRetained=String(d.graph?.retained||0);
-    result.curatedMode=d.curatedMode||"";
+    result.curatedMode=d.curatedMode||"";result.curatedRoute=d.curatedRoute||"";
     result.verification=d.web?.verification||d.verification||"";
     result.webContract=d.web?.contract||"";result.webState=d.web?.state||"";result.webSaved=String(d.web?.saved||0);result.webReused=String(d.web?.reused||0);
     renderSources(d.sources);
@@ -221,6 +221,7 @@ $("question").onsubmit=async e=>{
     else if(d.web?.state==="no_match"||d.web?.state==="insufficient")$("by").textContent="Chưa tìm được nguồn chính thức đủ rõ. Thử ghi thêm tên công nghệ hoặc thuật ngữ đầy đủ.";
     else if(d.web?.state==="budget")$("by").textContent="Đã hết thời gian cho lượt hỏi này trước khi tra xong nguồn web.";
     else if(d.web?.state)$("by").textContent="Chưa xác minh được câu trả lời từ nguồn web.";
+    if(d.curatedRoute==="contrast")$("by").textContent+=" Dùng chế độ chuẩn để đối chiếu các biến thể.";
     if(d.retrieval==="degraded")$("by").textContent+=" Đang dùng kết quả tìm kiếm dự phòng.";
     if(d.graph?.retained)$("by").textContent+=" GraphRAG đã bổ sung "+d.graph.retained+" đoạn nguồn.";
     else if(payload.graph)$("by").textContent+=" GraphRAG không thêm nguồn cho câu này.";

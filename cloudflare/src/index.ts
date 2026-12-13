@@ -7,7 +7,7 @@ import { citationNumbers, citeVerbatim, readAnswer } from './answer'
 import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
 import { EVIDENCE_SYSTEM, evidencePacket, evidenceResponseFormat, renderEvidenceAnswer, validateEvidenceAnswer } from './evidence-answer'
 import { VERIFIER, SUPPORT_THRESHOLD, verificationInput, scoresFor } from './claim-verifier'
-import { scopeCuratedVariant } from './variant-scope'
+import { comparesVariants, scopeCuratedVariant } from './variant-scope'
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
@@ -75,7 +75,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-variant-trial-v24' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-contrast-routing-v25' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -186,12 +186,14 @@ app.post('/ask', async (c) => {
   const graph={state:body.graph===true?'not_applicable':'off',added:0,retained:0}
   const provider=profile?.provider??'cloudflare'
   const model=profile?.model??c.env.LLM_MODEL
-  const fastCurated=!profile&&model==='@cf/google/gemma-4-26b-a4b-it'&&(c.env.CURATED_FAST_MODE==='on'||c.env.CURATED_FAST_MODE==='trial'&&body.fastCurated===true)
+  const fastRequested=!profile&&model==='@cf/google/gemma-4-26b-a4b-it'&&(c.env.CURATED_FAST_MODE==='on'||c.env.CURATED_FAST_MODE==='trial'&&body.fastCurated===true)
+  const contrast=fastRequested&&comparesVariants(question)
+  const fastCurated=fastRequested&&!contrast
   const output=(body:Record<string,unknown>,status:200|502|503,outcome:string)=>{
     c.header('X-Request-ID',trace.id)
     c.header('Server-Timing',trace.finish(outcome,status,active?.id??null,
       typeof body.provider==='string'?body.provider:provider,Array.isArray(body.sources)?body.sources.length:0,c.env.ASK_TELEMETRY==='1'))
-    return c.json({provider,model,knowledgeRelease:active?.id,retrieval:degraded?'degraded':'complete',curatedMode:fastCurated?'fast':'standard',graph,...body},status)
+    return c.json({provider,model,knowledgeRelease:active?.id,retrieval:degraded?'degraded':'complete',curatedMode:fastCurated?'fast':'standard',curatedRoute:contrast?'contrast':undefined,graph,...body},status)
   }
   const unavailable=(reason:string,detail:string,status:502|503=503)=>output({
     detail,reason,grounded:false,sources:[],

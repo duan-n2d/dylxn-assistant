@@ -653,3 +653,20 @@ test('single-version scoped fast candidates exclude same-family siblings without
   assert.equal(scopeCuratedVariant('So sánh SCD Type 2 với Type 1',inputs),inputs)
   assert.equal(scopeCuratedVariant('SCD Type 4 là gì?',inputs),inputs)
 })
+
+test('contrasting variants get the standard path even when a caller opts into fast',async()=>{
+  const {comparesVariants}=await import('../src/variant-scope.ts')
+  assert.equal(comparesVariants('So sánh SCD Type 2 với Type 1.'),true)
+  assert.equal(comparesVariants('Loại 2 khác kiểu 1 thế nào?'),true)
+  assert.equal(comparesVariants('Type 2 khác Type 2 thế nào?'),false)
+  assert.equal(comparesVariants('ETL và ELT khác nhau thế nào?'),false)
+  const {req,env,db}=fixture()
+  env.CURATED_FAST_MODE='trial';env.LLM_MODEL='@cf/google/gemma-4-26b-a4b-it'
+  db.prepare('INSERT INTO chunks_fts(chunk_id,source,title,heading,content) VALUES (?,?,?,?,?)').run('base','k.md','SCD','Types','SCD Type 1 overwrites. SCD Type 2 adds a row.')
+  let options
+  env.AI.run=async(model,input)=>model==='emb'?{data:[[1]]}:(options=input,{response:'SUPPORTED\nType 1 ghi đè. [Source 1]'})
+  const d=await req('/ask',{question:'So sánh SCD Type 2 với Type 1.',fastCurated:true},{Authorization:'Bearer test-fallback-key'}).then(r=>r.json())
+  assert.equal(d.curatedMode,'standard')
+  assert.equal(d.curatedRoute,'contrast')
+  assert.equal(options.response_format,undefined)
+})

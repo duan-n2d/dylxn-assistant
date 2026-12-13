@@ -123,3 +123,7 @@ prioritize the matching section and exclude contradictory siblings from
 the same document family. SCD Type 2 passed in 2.71 s and OLTP in 2.83 s.
 A Type 2 vs Type 1 comparison intentionally was not filtered, but failed
 the semantic gate in fast mode; it should use the standard path instead.
+
+Round 11: explicit multiple variants go to standard even in the fast
+trial. A single Type 2 request passed (1.24 s); Type 2 vs Type 1 got the
+standard route as intended, but still ended reference-only after 23.22 s.
