@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "dylxn-assistant-demo-1212",
+  "name": "assistant",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": [
