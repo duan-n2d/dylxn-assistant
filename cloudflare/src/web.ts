@@ -43,9 +43,19 @@ export function overviewRoute(q:string) {
   return null
 }
 
+// Search for the underlying subject, not a proposed version/date that may be false.
+function releaseIntent(q:string){
+  return /\b(?:ra mat|xuat hien|gioi thieu|introduced|release date|first released|released in|ra doi|phien ban dau tien)\b/.test(normalizeIntent(q))
+}
 export function webRankingQuery(q:string){
   const route=overviewRoute(q)
-  if(!route)return q
+  if(!route){
+    if(releaseIntent(q)){
+      const terms=queryTerms(q)
+      if(terms.length)return terms.join(' ')+' introduction and version first released'
+    }
+    return q
+  }
   return route.components?'What are the main components of '+route.name+' and how are they related?':'What is '+route.name+'?'
 }
 
@@ -61,12 +71,16 @@ export function discoverDocs(q:string):string[] {
   if(overview&&allowed.has(overview.url))return [overview.url]
   const terms=queryTerms(q)
   const vendors=scope.filter(([,re])=>re.test(q)).map(([prefix])=>prefix)
-  if(terms.length<2&&!vendors.length || !terms.length)return []
+  if(!terms.length)return []
+  // Allow a single unscoped identifier only on a clear release-intent query
+  // and when the catalog names that exact identifier in very few documents.
+  const rare=terms.length===1&&!vendors.length&&releaseIntent(q)&&index.filter(x=>x.slugKeys.has(terms[0])||x.titleKeys.has(terms[0])).length<=5
+  if(terms.length===1&&!vendors.length&&!rare)return []
   return index.filter(x=>!vendors.length||vendors.some(v=>x.url.startsWith(v)))
     .map(x=>{
       const matched=terms.filter(t=>x.slugKeys.has(t)||x.titleKeys.has(t)).length
       const exact=terms.filter(t=>x.slugKeys.has(t)).length
-      const eligible=matched>=Math.max(vendors.length?1:2,Math.ceil(terms.length*0.55))
+      const eligible=matched>=Math.max(vendors.length||rare?1:2,Math.ceil(terms.length*0.55))
       return {url:x.url,score:eligible?matched*5+exact*2-(x.slugKeys.size+x.titleKeys.size)*0.12:0}
     })
     .filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.url.localeCompare(b.url)).slice(0,fetchLimit).map(x=>x.url)

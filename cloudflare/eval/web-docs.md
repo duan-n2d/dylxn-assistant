@@ -82,3 +82,10 @@ contradicts it. The SQL Server false premise was corrected and passed the
 judge. A false TaskFlow version initially never reached generation: the
 ranking model did not keep the correct official documentation. A request for
 the exact release date remained unanswered.
+
+Round 5: metadata questions rank a neutral subject/version lookup instead
+of using the guessed version as a retrieval constraint. The raw question is
+unchanged for generation. The TaskFlow false-premise case now surfaced its
+official tutorial but one generation failed the response-format check; the
+reference-only outcome persisted without a write. Ambiguous terms and the
+unavailable exact date were still not guessed.

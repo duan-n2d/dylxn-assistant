@@ -585,3 +585,14 @@ test('premise guidance is domain-neutral and does not treat missing evidence as 
   assert.match(EVIDENCE_SYSTEM,/neither answers nor explicitly contradicts/)
   assert.doesNotMatch(EVIDENCE_SYSTEM,/SQL Server|Kafka|Airflow/)
 })
+
+test('release lookup strips guessed versions from ranking but keeps the subject and never broadens general one-word searches',async()=>{
+  const {discoverDocs,webRankingQuery}=await import('../src/web.ts')
+  const question='Tại sao TaskFlow API chỉ mới xuất hiện trong Airflow 3.0?'
+  assert.match(webRankingQuery(question),/taskflow api.*version/)
+  assert.doesNotMatch(webRankingQuery(question),/3\.0/)
+  assert.ok(discoverDocs('TaskFlow ra mắt chính xác ngày nào?').some(u=>u.includes('taskflow')))
+  assert.deepEqual(discoverDocs('TaskFlow có tốt không?'),[])
+  const original='TaskFlow API hỗ trợ truyền dữ liệu như thế nào?'
+  assert.equal(webRankingQuery(original),original)
+})
