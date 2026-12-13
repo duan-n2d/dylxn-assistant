@@ -48,4 +48,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: bash ops/qa-demo.sh
+      - run: bash ops/deploy-demo.sh --check

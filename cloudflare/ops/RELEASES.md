@@ -63,3 +63,30 @@ Never add a real auth token to either Wrangler config. The materializer refuses
 to overwrite an existing file. For a legitimate change of demo account, review
 and update the pinned fingerprints and target identities rather than weakening
 the validation.
+
+## Batch checklist and held-out cases
+
+- Finish a tested batch as a Git commit on the dedicated demo branch. Publish
+  commits to that branch only after GitHub access and explicit authorization
+  are available. Pushing the branch may run CI; it does **not** deploy.
+- Run `bash ops/deploy-demo.sh --check` (no credentials), the same entry point
+  used by the CI and dispatch QA jobs. For a manual local publish, use
+  `bash ops/deploy-demo.sh --publish DEPLOY-DEMO-CODE`; it runs the full suite,
+  verifies the pinned demo target, then invokes Wrangler. It stops before
+  Wrangler on a failed QA, failed target check, or wrong confirmation. This is
+  an operator entry point, not a restriction on credentials used outside it.
+- Do not treat the offline check as a live-model test. The eight separate
+  Vietnamese holdout questions test paraphrases, scope, factual premises,
+  exact sources, and uncertainty. To run on the already deployed demo, use
+  the existing app bearer credential in `DYLXN_DEMO_APP_TOKEN` (never commit
+  or print it) and run `node eval/capture-holdout.mjs capture.json kb-...`.
+  This harness exits nonzero on a mismatch, reports omissions, validates the
+  pinned release, and does not overwrite captures. A live capture on the
+  running demo is not an assessment of bits not yet deployed. Keep it separate
+  from credential-free deployment tests until a candidate/staging URL exists.
+- Live baseline, 2026-12-13: 7/8 on the running demo. The SQL Server
+  false-premise paraphrase reached web retrieval, but web reranking hit its
+  5.5 s stage limit and the request returned no answer. The Hybrid Search
+  paraphrase cited the expected chapter but still took 20.7 s. Do not certify
+  a release as 8/8 from this result. No Worker or knowledge data was published
+  by the predeploy-QA changes.
