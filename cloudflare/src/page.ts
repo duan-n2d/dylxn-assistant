@@ -211,7 +211,7 @@ $("question").onsubmit=async e=>{
     result.grounded=String(d.grounded);result.reason=d.reason||"";result.status="200";result.retrieval=d.retrieval||"";result.check=d.check||"";
     result.graphState=d.graph?.state||"";result.graphAdded=String(d.graph?.added||0);result.graphRetained=String(d.graph?.retained||0);
     result.curatedMode=d.curatedMode||"";
-    result.verification=d.web?.verification||"";
+    result.verification=d.web?.verification||d.verification||"";
     result.webContract=d.web?.contract||"";result.webState=d.web?.state||"";result.webSaved=String(d.web?.saved||0);result.webReused=String(d.web?.reused||0);
     renderSources(d.sources);
     renderAnswer(d.answer||"Model không trả về câu trả lời.",d.sources);

@@ -74,7 +74,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'primary-definition-v22' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-evidence-trial-v23' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -257,7 +257,7 @@ app.post('/ask', async (c) => {
   const chunks=(c.env.RERANK_MODEL||degraded)
     ?selectRelevant(rerank?pool:baseline,rerank,limit)
     :baseline.slice(0,limit)
-  const {context,sources,usedChunkIds}=buildGroundedContext(chunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
+  const {context,sources,usedChunkIds,bodies}=buildGroundedContext(chunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
   graph.retained=usedChunkIds.filter(x=>graphOnly.has(x)).length
   if(graph.added&&!graph.retained)graph.state='not_retained'
   const generate=(evidence:string,maxTokens:number,webFallback=false,signal?:AbortSignal)=>{
@@ -265,7 +265,7 @@ app.post('/ask', async (c) => {
       {role:'system' as const,content:SYSTEM_PROMPT},
       {role:'user' as const,content:userPrompt(question,evidence)},
     ]
-    return profile?callExternal(profile,messages,512,signal):c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:maxTokens,...(webFallback?{temperature:0,chat_template_kwargs:{enable_thinking:false}}:fastCurated?{chat_template_kwargs:{enable_thinking:false}}:{})})
+    return profile?callExternal(profile,messages,512,signal):c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:maxTokens,...(webFallback?{temperature:0,chat_template_kwargs:{enable_thinking:false}}:{})})
   }
 
   // Only a healthy miss can trigger public documentation lookup.
@@ -332,6 +332,30 @@ app.post('/ask', async (c) => {
   if(!sources.length){
     if(degraded)return unavailable('retrieval_unavailable','Một phần tìm kiếm tạm thời bị gián đoạn. Chưa thể kết luận kho không có tài liệu.')
     return missing('no_relevant')
+  }
+
+  if(fastCurated){
+    const packet=evidencePacket(question,sources.map(({title,heading,source},i)=>({id:i+1,title,heading,source,body:bodies[i]})))
+    const reply=await trace.run('generation',18000,()=>c.env.AI.run(c.env.LLM_MODEL,{
+      messages:[{role:'system',content:EVIDENCE_SYSTEM},{role:'user',content:packet.prompt}],
+      temperature:0,max_tokens:1100,chat_template_kwargs:{enable_thinking:false},response_format:evidenceResponseFormat,
+    }),3500)
+    const reference=(check:string)=>output({
+      answer:'Mình tìm được đoạn tài liệu liên quan, nhưng chưa đối chiếu được câu trả lời. Bạn có thể đọc nguồn bên dưới.',
+      grounded:false,reason:'reference_only',check,sources:sources.slice(0,1),
+    },200,'curated_fast_reference')
+    if(reply.status!=='ok')return reference(reply.status)
+    const result=validateEvidenceAnswer(reply.value,packet.passages)
+    if(result.status==='insufficient')return missing('insufficient')
+    if(result.status==='unverified')return reference(result.check)
+    const passages=new Map(packet.passages.map(p=>[p.id,p.text]))
+    const rows=result.claims.map(claim=>({claim:claim.text,evidence:claim.evidenceIds.map(id=>passages.get(id)!)}))
+    const checked=await trace.run('curated_verify',1800,()=>c.env.AI.run(VERIFIER,verificationInput(rows)),750)
+    if(checked.status!=='ok')return reference('verify_'+checked.status)
+    const scores=scoresFor(checked.value,rows.length)
+    if(!scores||scores.some(p=>p<SUPPORT_THRESHOLD))return reference(scores?'verify_unsupported':'verify_invalid')
+    const rendered=renderEvidenceAnswer(result.claims,sources,packet.passages)
+    return output({answer:rendered.answer,grounded:true,sources:rendered.sources,verification:'passed'},200,'curated_fast_grounded')
   }
 
   const inference=await trace.run('generation',profile?46000:38000,signal=>generate(context,context.length>650?1200:768,false,signal),3500)

@@ -110,3 +110,10 @@ treat a mention as a definition. Hybrid took 47–59 ms on the demo and cited
 the primary chapter, vs 15.19 s and a secondary source previously. The
 default live answer rubric passed 9/9 on the same release; remaining
 generated curated answers took 9.53–19.00 s for the positive cases.
+
+Round 9: the opt-in curated fast path now uses evidence IDs, native JSON
+and the same judge, not legacy inline citations. ETL (2.54 s), OLTP
+(2.70 s), and Mộc-17 (1.41 s) passed; the missing batch approver was still
+refused. SCD Type 2 did not pass verification (2.93 s, reference-only),
+and mixed Type 1/2/3 material was in the input. Standard remains the
+default; no slower retries are hidden within the fast trial.

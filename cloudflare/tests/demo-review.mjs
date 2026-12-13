@@ -611,16 +611,22 @@ test('curated fast mode alters only the built-in model when gated and requested'
   const {req,env,db}=fixture()
   env.CURATED_FAST_MODE='trial';env.LLM_MODEL='@cf/google/gemma-4-26b-a4b-it'
   db.prepare('INSERT INTO chunks_fts(chunk_id,source,title,heading,content) VALUES (?,?,?,?,?)').run('base','k.md','Warehouse','Keys','Warehouse uses lookup surrogate keys.')
-  let options
+  let options;let judgeCalls=0
   env.AI.run=async(model,input)=>{
     if(model==='emb')return {data:[[1]]}
+    if(model==='@cf/cloudflare/clef-2'){judgeCalls++;return {answers:{c1:{type:'noul',noul:0.98}}}}
     options=input
+    if(input.response_format)return {response:{status:'supported',claims:[{text:'Kho dữ liệu dùng khóa thay thế.',evidenceIds:['S1.1']}]}}
     return {response:'SUPPORTED\nKho dữ liệu dùng khóa thay thế. [Source 1]'}
   }
   const ask=(fastCurated)=>req('/ask',{question:'Warehouse surrogate keys',fastCurated},{Authorization:'Bearer test-fallback-key'}).then(r=>r.json())
   assert.equal((await ask(false)).curatedMode,'standard')
   assert.equal(options.chat_template_kwargs,undefined)
-  assert.equal((await ask(true)).curatedMode,'fast')
+  const fast=await ask(true)
+  assert.equal(fast.curatedMode,'fast')
+  assert.equal(fast.grounded,true)
+  assert.equal(fast.verification,'passed')
+  assert.equal(judgeCalls,1)
   assert.equal(options.chat_template_kwargs.enable_thinking,false)
   env.CURATED_FAST_MODE='off'
   assert.equal((await ask(true)).curatedMode,'standard')
