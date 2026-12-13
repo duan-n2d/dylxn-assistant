@@ -785,3 +785,47 @@ test('choosing fallback does not call it on a grounded answer, bad profile, or l
   assert.equal((await failure.json()).reason,'retrieval_unavailable')
   assert.equal(f.mock.callCount(),0)
 })
+
+test('setup can add both prefilled OpenRouter models with one tab-only key',async()=>{
+  const {req}=fixture()
+  const html=await(await req('/')).text()
+  const script=html.match(/<script nonce="[^"]+">([\s\S]+?)<\/script>/)[1]
+  const el=new Map()
+  function get(id){
+    if(!el.has(id))el.set(id,{id,value:id==='modelPreset'?'custom':'',hidden:false,options:[],dataset:{},
+      replaceChildren(...items){this.options=items;this.value=items[0]?.value??''},
+      add(item){if(!this.options.length)this.value=item.value;this.options.push(item)},
+      reset(){for(const key of ['key','alias','modelName'])get(key).value='';get('modelPreset').value='custom'},
+      setCustomValidity(v){this.validity=v},reportValidity(){this.reported=true},
+    })
+    return el.get(id)
+  }
+  const box=vm.createContext({
+    document:{getElementById:get,querySelectorAll:()=>[]},
+    Option:class{constructor(text,value){this.text=text;this.value=value}},
+    fetch:()=>{throw Error('Configuring a model must not call APIs')},
+  })
+  vm.runInContext(script.slice(0,script.indexOf('window.addEventListener'))+
+    ';state.saved=[{id:"cloudflare",provider:"cloudflare",model:"gemma",name:"Cloudflare"}];renderModels("cloudflare");',box)
+  assert.equal(get('fallbackModel').value,'')
+  get('modelPreset').value='both';get('modelPreset').onchange()
+  assert.equal(get('modelName').disabled,true)
+  assert.equal(get('customFields').hidden,true)
+  const ev={preventDefault(){}}
+  get('profile').onsubmit(ev)
+  assert.equal(get('fallbackModel').options.length,1,'empty key must not add presets')
+  get('key').value='fake-provider-key'
+  get('profile').onsubmit(ev)
+  assert.equal(get('model').value,'cloudflare')
+  assert.equal(get('fallbackModel').value,'local-preset-muse')
+  assert.deepEqual(get('fallbackModel').options.map(o=>o.value),['','local-preset-muse','local-preset-router'])
+  assert.equal(vm.runInContext('state.custom.get("local-preset-muse").model',box),'meta/muse-ember-1.1:free')
+  assert.equal(vm.runInContext('state.custom.get("local-preset-router").model',box),'openrouter/free')
+  assert.ok(vm.runInContext('[...state.custom.values()].every(p=>p.key==="fake-provider-key"&&p.provider==="openrouter")',box))
+  assert.equal(get('modelName').disabled,false,'manual setup returns after reset')
+  assert.equal(get('key').value,'')
+  get('modelPreset').value='router';get('modelPreset').onchange();get('key').value='fake-provider-key'
+  get('profile').onsubmit(ev)
+  assert.equal(get('fallbackModel').value,'local-preset-router')
+  assert.equal(get('fallbackModel').options.length,3,'repeat does not create duplicate entries')
+})
