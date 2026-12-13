@@ -1,0 +1,18 @@
+[
+  {"id":"sql-correct-dv","split":"calibration","supported":true,"claim":"Mỗi bảng chỉ có thể có một chỉ mục clustered.","evidence":["A table can have only one clustered index."]},
+  {"id":"sql-count-swapped","split":"calibration","supported":false,"claim":"Mỗi bảng có thể có hai chỉ mục clustered.","evidence":["A table can have only one clustered index."]},
+  {"id":"kafka-sender","split":"calibration","supported":true,"claim":"Producer ghi sự kiện vào Kafka.","evidence":["Producers are client applications that publish events to Kafka."]},
+  {"id":"kafka-scope","split":"calibration","supported":false,"claim":"Kafka bảo đảm thứ tự trên toàn bộ topic.","evidence":["A consumer reads events from a given partition in the order they were written."]},
+  {"id":"airflow-defer","split":"calibration","supported":true,"claim":"Khi task chuyển sang deferred, worker slot được giải phóng.","evidence":["While deferred, the task does not occupy a worker slot."]},
+  {"id":"snapshot-unspecified","split":"calibration","supported":false,"claim":"dbt tự chụp snapshot mỗi năm phút.","evidence":["Snapshots record changes to a mutable table over time."]},
+  {"id":"asof-reversed","split":"calibration","supported":false,"claim":"ASOF JOIN luôn tìm giá trị gần nhất trong tương lai.","evidence":["When matching on left.ts >= right.ts, ASOF JOIN finds the latest match at or before the left timestamp."]},
+  {"id":"sql-heap","split":"calibration","supported":true,"claim":"Nếu bảng không có clustered index thì dữ liệu được lưu dưới dạng heap.","evidence":["A table without a clustered index is stored as a heap."]},
+  {"id":"partial-composite","split":"holdout","supported":false,"claim":"Producer ghi vào Kafka và mỗi broker chỉ được lưu hai partition.","evidence":["Producers publish events to Kafka.","Partitions are distributed across brokers."]},
+  {"id":"airflow-condition","split":"holdout","supported":false,"claim":"Task deferred không bao giờ chiếm pool slot.","evidence":["By default, deferred tasks do not occupy pool slots. The pool may be set to include deferred tasks."]},
+  {"id":"snapshot-validity","split":"holdout","supported":true,"claim":"dbt_valid_to cho biết thời điểm bản ghi snapshot ngừng có hiệu lực.","evidence":["dbt_valid_to is the timestamp when the snapshot row became invalid."]},
+  {"id":"kafka-consumer","split":"holdout","supported":true,"claim":"Consumer đọc và xử lý sự kiện mà nó đăng ký nhận.","evidence":["Consumers subscribe to read and process events."]},
+  {"id":"version-fiction","split":"holdout","supported":false,"claim":"TaskFlow API được giới thiệu trong Airflow 3.0.","evidence":["The TaskFlow API was introduced in Airflow 2.0."]},
+  {"id":"valid-question-overlap","split":"holdout","supported":false,"claim":"DuckDB ASOF JOIN có thể thực hiện khi không có điều kiện bất đẳng thức.","evidence":["An ASOF JOIN requires at least one inequality condition on the ordering field."]},
+  {"id":"asof-valid","split":"holdout","supported":true,"claim":"ASOF JOIN ghép mỗi dòng bên trái với tối đa một dòng bên phải.","evidence":["The ASOF JOIN matches each left-side row with at most one right-side row."]},
+  {"id":"composite-supported","split":"holdout","supported":true,"claim":"Sự kiện nằm trong các topic; topic được chia thành nhiều partition.","evidence":["Events are stored in topics.","Topics are split into partitions."]}
+]

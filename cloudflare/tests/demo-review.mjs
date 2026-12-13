@@ -513,3 +513,68 @@ test('whole-request budget caps two consecutive hung stages and skips work when 
   assert.equal(signal.aborted,true)
   assert.equal(trace.stages.web_answer.status,'budget')
 })
+
+test('independent judges do not see adjacent passages, and missing, foreign or invalid scores never count as support',async()=>{
+  const {verificationInput,scoresFor,SUPPORT_THRESHOLD}=await import('../src/claim-verifier.ts')
+  const packet=verificationInput([{claim:'Có hai clustered index.',evidence:['A table supports only one clustered index.']}])
+  assert.equal(packet.model,'clef-2')
+  assert.deepEqual(Object.keys(packet.questions),['c1'])
+  assert.deepEqual(JSON.parse(packet.state),{c1:{claim:'Có hai clustered index.',evidence:['A table supports only one clustered index.']}})
+  assert.ok(packet.questions.c1.instructions.includes('number'))
+  const item=noul=>({type:'noul',noul})
+  assert.deepEqual(scoresFor({answers:{c1:item(0.05),c2:item(0.97)}},2),[0.05,0.97])
+  assert.equal(scoresFor({answers:{c1:item(0.95)}},2),null)
+  assert.equal(scoresFor({answers:{c1:item(1),c3:item(1)}},2),null)
+  assert.equal(scoresFor({answers:{c1:item('1')}},1),null)
+  assert.equal(scoresFor({answers:{c1:item(1.01)}},1),null)
+  assert.equal(SUPPORT_THRESHOLD,0.8)
+})
+
+test('semantic benchmark balances calibration and holdout positives and near-miss negatives',()=>{
+  const fixtures=JSON.parse(readFileSync(new URL('../eval/verify-claim-fixtures.json',import.meta.url),'utf8'))
+  assert.equal(new Set(fixtures.map(x=>x.id)).size,16)
+  for(const split of ['calibration','holdout']){
+    const rows=fixtures.filter(x=>x.split===split)
+    assert.equal(rows.length,8);assert.equal(rows.filter(x=>x.supported).length,4)
+  }
+})
+
+test('web answer judge is batched, gates output on every claim, and fails closed when unavailable',async()=>{
+  const {req,env,db}=fixture()
+  db.exec(readFileSync(new URL('../migrations/0006_web_evidence.sql',import.meta.url),'utf8'))
+  env.WEB_DOCS='1';env.WEB_EVIDENCE_CONTRACT='1';env.WEB_VERIFY_CLAIMS='1';env.RERANK_MODEL='rank'
+  const url='https://kafka.apache.org/intro/'
+  const body='Producers publish events to topics. Consumers read them. Topics are partitioned across brokers.'
+  db.prepare('INSERT INTO web_evidence VALUES (?,?,?,?,?)').run(url,'Kafka','Main Concepts and Terminology',body,Math.floor(Date.now()/1000))
+  let score=0.90;let judgeCalls=0
+  env.AI.run=async(model,input)=>{
+    if(model==='emb')return {data:[[1]]}
+    if(model==='rank')return {response:[{id:0,score:.91}]}
+    if(model==='@cf/cloudflare/clef-2'){
+      judgeCalls++
+      assert.deepEqual(JSON.parse(input.state).c1.evidence,['Producers publish events to topics.'])
+      if(score<0)throw new Error('offline')
+      return {answers:{c1:{type:'noul',noul:0.92},c2:{type:'noul',noul:score}}}
+    }
+    return {response:{status:'supported',claims:[
+      {text:'Producer ghi vào topic.',evidenceIds:['S1.1']},
+      {text:'Consumer đọc sự kiện.',evidenceIds:['S1.2']},
+    ]}}
+  }
+  const ask=()=>req('/ask',{question:'Kafka gồm?'},{Authorization:'Bearer test-fallback-key'}).then(r=>r.json())
+  const accepted=await ask()
+  assert.equal(accepted.reason,'web_grounded')
+  assert.equal(accepted.web.verification,'passed')
+  assert.equal(judgeCalls,1)
+  score=0.40
+  const unsupported=await ask()
+  assert.equal(unsupported.reason,'web_reference')
+  assert.equal(unsupported.check,'verify_unsupported')
+  assert.equal(unsupported.grounded,false)
+  assert.doesNotMatch(unsupported.answer,/Consumer đọc/)
+  score=-1
+  const down=await ask()
+  assert.equal(down.reason,'web_reference')
+  assert.equal(down.check,'verify_error')
+  assert.equal(db.prepare('SELECT content FROM web_evidence').get().content,body)
+})

@@ -56,3 +56,23 @@ SQL Server clustered-index count, and Airflow Deferrable Operators answered with
 cited cached passages. Airflow TaskFlow answered from its official tutorial and
 saved one new passage. An ambiguous term still returned no sources, and the
 Graph Engineer curated definition did not enter the web lane.
+
+## Runtime review: deadline and semantic support
+- The ask trace shares a ~42 s wall-clock budget. Slow stages cannot each reset
+  it; abortable HTTP calls receive an abort signal. Workers AI and D1 do not
+  necessarily cancel an in-flight action when a response times out.
+- Clef 2 rehearsal (2026-12-13): an authored Vietnamese-claim/English-evidence
+  set, split 8 calibration / 8 holdout, gave 8/8 accepted true claims and 0/8
+  accepted negatives at the preset .80 threshold. Lowest positive .9615,
+  highest negative .1342. Batches of four took 162–296 ms and used 750–786 input
+  tokens. This small test does not calibrate a probability of correctness.
+- Enabled only for structured web responses on the separate demo
+  (`WEB_VERIFY_CLAIMS=1`). The judge sees each claim and only its selected
+  evidence, in one bounded call. Low/missing/invalid verdicts or judge failure
+  return reference-only and skip writes; never auto-retry the judge.
+- Live smoke: Kafka, SQL Server and Airflow positive cases passed. The false
+  SQL Server premise was not accepted; it initially produced an unhelpful
+  insufficient response. Judge stage was 213–332 ms; web generation was still
+  the largest variable (1.17–5.02 s). Curated answers don't invoke this judge.
+- The local-only evaluation worker accepts fixed cases. A temporary authenticated
+  binding-probe route used for live QA was removed before enabling verification.
