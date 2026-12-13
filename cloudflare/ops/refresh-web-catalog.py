@@ -44,6 +44,8 @@ def main():
             entries.append((DUCKDB + "/docs/stable/" + match.group(1), ""))
     entries.append(("https://learn.microsoft.com/en-us/sql/relational-databases/indexes/clustered-and-nonclustered-indexes-described?view=sql-server-ver17",
                     "SQL Server Clustered and Nonclustered Indexes"))
+    entries.append(("https://kafka.apache.org/intro/",
+                    "Apache Kafka Introduction Main Concepts Broker Producer Consumer Topic Partition Event Offset"))
     if len(set(entries)) < 400:
         raise ValueError("Incomplete public documentation catalog")
     out = ROOT / "src" / "web-catalog.json"

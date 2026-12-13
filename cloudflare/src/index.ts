@@ -4,7 +4,7 @@ import { PAGE } from './page'
 import { normalizeStudyQuestion, verifiedDefinition } from './faq'
 import { studySearchQuery } from './search-query'
 import { citationNumbers, citeVerbatim, readAnswer } from './answer'
-import { rankWeb, retrieveWeb, saveWebEvidence } from './web'
+import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
@@ -68,7 +68,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'web-docs-v11' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'web-overview-v13' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -265,7 +265,7 @@ app.post('/ask', async (c) => {
     const {candidates,state}=attempt.value
     if(!candidates.length)return noAnswer(state)
     const ranks=await trace.run('web_rank',5500,()=>c.env.AI.run(c.env.RERANK_MODEL!,{
-      query:question,contexts:candidates.map(x=>({text:x.title+'\n'+x.content})),
+      query:webRankingQuery(question),contexts:candidates.map(x=>({text:x.title+'\n'+x.content})),
     }))
     if(ranks.status!=='ok')return noAnswer('unavailable')
     const selection=rankWeb(candidates,ranks.value)

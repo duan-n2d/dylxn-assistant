@@ -32,3 +32,9 @@ reused it. A differently phrased SQL Server question surfaced the official
 reference but did not pass the answer citation gate; it added nothing. The
 ambiguous spelling returned a clarification hint with zero writes. OLTP
 answered from the existing release without a web stage.
+
+Short overview queries for declared projects use a vetted introductory page and
+section rather than requiring English terms in the question. On demo, “Kafka
+gồm?” answered from Apache Kafka's introduction, saved the excerpt, and reused it
+on an identical repeat. “Kafka gồm những gì?” found evidence but one model
+response failed the citation gate; the runtime did not save an invalid answer.

@@ -891,5 +891,6 @@
 ["https://duckdb.org/docs/stable/sql/statements/use.html",""],
 ["https://duckdb.org/docs/stable/sql/statements/vacuum.html",""],
 ["https://duckdb.org/docs/stable/sql/window_functions.html",""],
+["https://kafka.apache.org/intro/","Apache Kafka Introduction Main Concepts Broker Producer Consumer Topic Partition Event Offset"],
 ["https://learn.microsoft.com/en-us/sql/relational-databases/indexes/clustered-and-nonclustered-indexes-described?view=sql-server-ver17","SQL Server Clustered and Nonclustered Indexes"]
 ]

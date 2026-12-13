@@ -175,7 +175,7 @@ function renderSources(list){
     d.append(label,text);
     if(x.source.startsWith("https://")){
       const u=new URL(x.source);
-      if(["airflow.apache.org","docs.getdbt.com","duckdb.org","learn.microsoft.com"].includes(u.hostname)){
+      if(["kafka.apache.org","airflow.apache.org","docs.getdbt.com","duckdb.org","learn.microsoft.com"].includes(u.hostname)){
         const link=document.createElement("a");link.href=u.href;link.textContent="Mở tài liệu chính thức ↗";
         link.target="_blank";link.rel="noopener noreferrer";d.append(link);
       }

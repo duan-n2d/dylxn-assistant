@@ -408,3 +408,31 @@ test('web fallback does not label a retrieval outage as a knowledge gap',async()
   assert.equal(value.reason,'retrieval_unavailable')
   assert.equal(value.web,undefined)
 })
+
+test('short explicit overview questions route to dedicated official sections, not a guessed subject', async()=>{
+  const {discoverDocs,overviewRoute,webRankingQuery}=await import('../src/web.ts')
+  assert.deepEqual(discoverDocs('Kafka gồm?'),['https://kafka.apache.org/intro/'])
+  assert.equal(overviewRoute('Kafka gồm những gì?')?.heading,'main concepts and terminology')
+  assert.equal(overviewRoute('Apache Kafka là gì?')?.heading,'apache kafka')
+  assert.equal(overviewRoute('Airflow có những thành phần nào?')?.heading,'architecture overview')
+  assert.equal(overviewRoute('Kafka trả lương bao nhiêu?'),null)
+  assert.deepEqual(discoverDocs('Cluster Custer là gì'),[])
+  assert.match(webRankingQuery('Kafka gồm?'),/main components of Apache Kafka/)
+})
+
+test('Kafka overview reuses the matching saved section through the ask route',async t=>{
+  const {req,env,db}=fixture()
+  db.exec(readFileSync(new URL('../migrations/0006_web_evidence.sql',import.meta.url),'utf8'))
+  env.WEB_DOCS='1';env.RERANK_MODEL='rank'
+  const url='https://kafka.apache.org/intro/'
+  db.prepare('INSERT INTO web_evidence VALUES (?,?,?,?,?)').run(url,'Apache Kafka','Main Concepts and Terminology',
+    'Producers publish events to topics. Consumers read them. Topics are partitioned across brokers.',Math.floor(Date.now()/1000))
+  const fetchMock=t.mock.method(globalThis,'fetch',()=>{throw new Error('Matching overview must not refetch')})
+  env.AI.run=async(model)=>model==='emb'?{data:[[1]]}:model==='rank'?{response:[{id:0,score:.91}]}:{response:'SUPPORTED\nProducer ghi sự kiện vào topic. [Source 1]'}
+  const response=await req('/ask',{question:'Kafka gồm?'},{Authorization:'Bearer test-fallback-key'})
+  const value=await response.json()
+  assert.equal(value.reason,'web_grounded')
+  assert.equal(value.web.reused,1)
+  assert.equal(value.sources[0].source,url)
+  assert.equal(fetchMock.mock.callCount(),0)
+})
