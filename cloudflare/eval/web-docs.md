@@ -1,0 +1,34 @@
+# Official-docs fallback
+Opt-in for deployments via `WEB_DOCS=1` (enabled automatically for signed-in
+users of the isolated demo). A healthy empty retrieval or the local generator's
+explicit `INSUFFICIENT` is eligible. Backend errors and malformed model responses
+do not initiate search. The branch is independent of GraphRAG and never updates
+the curated Vectorize/D1 release pointer.
+
+Candidate URLs are selected from the checked-in official docs catalog. Run
+`python3 ops/refresh-web-catalog.py` to refresh. This is **not** an unrestricted
+web search or a model browser. The app never sends the question to a docs website;
+it fetches at most three fixed HTTPS URLs without following redirects, limits
+response sizes, extracts article paragraphs and asks the existing reranker and
+selected model to answer using that evidence. Each output must pass the citation
+format and bounds check; this is not an independent verifier of every claim.
+
+Cited docs passages that pass the relevance and answer gates enter a separate
+D1 `web_evidence` layer (one excerpt per URL), not the curated graph. It stores
+no user question or model text. On later misses matching evidence is reused and
+re-ranked. A saved excerpt is fresh for seven days; old rows are bypassed and
+replaced when fresh evidence is cited. Search is not a new subscription and
+still consumes Workers and model quotas. `WEB_DOCS=0` disables lookup and reuse.
+
+Live QA: curated OLTP avoids web; check Airflow deferrable operator (source and
+cache repeat), SQL Server clustered indexes (correct first-party source),
+“Cluster Custer là gì” (clarifies rather than adding a claim), and an off-topic
+question. The GraphRAG checkbox should not affect this fallback.
+
+Observed on the demo (2026-12-13): Airflow definition fetched and cited
+the official deferring page, saved one excerpt, and cited it from cache when
+asked again. SQL Server clustered-index definition also saved one excerpt and
+reused it. A differently phrased SQL Server question surfaced the official
+reference but did not pass the answer citation gate; it added nothing. The
+ambiguous spelling returned a clarification hint with zero writes. OLTP
+answered from the existing release without a web stage.

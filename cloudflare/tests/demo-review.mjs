@@ -352,3 +352,59 @@ test('a graph candidate outside the context budget is not recorded as used',asyn
   assert.equal(result.graph.retained,0)
   assert.deepEqual(result.sources.map(x=>x.source),['base.md'])
 })
+
+test('web fallback is opt-in at deploy, local discovery rejects ambiguous or unrelated input', async()=>{
+  const {discoverDocs}=await import('../src/web.ts')
+  assert.deepEqual(discoverDocs('Cluster Custer là gì'),[])
+  assert.deepEqual(discoverDocs('Khi nào trời mưa?'),[])
+  assert.ok(discoverDocs('Deferrable Operator trong Airflow hoạt động thế nào?')[0]?.endsWith('/deferring.html'))
+  assert.ok(discoverDocs('Clustered index trong SQL Server là gì?')[0]?.includes('learn.microsoft.com'))
+  const {req}=fixture()
+  const res=await req('/ask',{question:'Deferrable Operator trong Airflow là gì?'},{Authorization:'Bearer test-fallback-key'})
+  assert.equal((await res.json()).web,undefined)
+})
+
+test('grouped citations are canonical and cannot hide out-of-range IDs',()=>{
+  assert.equal(readAnswer({response:'SUPPORTED\nText [Source 1, Source 2]'},2).answer,'Text [Source 1] [Source 2]')
+  assert.equal(readAnswer({response:'SUPPORTED\nText [Nguồn 1]'},2).answer,'Text [Source 1]')
+  assert.equal(readAnswer({response:'SUPPORTED\nText [Nguồn 1] [Nguồn 9]'},2).status,'unverified')
+  assert.equal(readAnswer({response:'SUPPORTED\nText [Source 1, 9]'},2).status,'unverified')
+})
+
+test('web ranking requires finite relevance and retains no more than two sources',async()=>{
+  const {rankWeb}=await import('../src/web.ts')
+  const candidates=[{source:'a'},{source:'b'},{source:'c'}]
+  assert.deepEqual(rankWeb(candidates,{response:[{id:0,score:.21},{id:5,score:1},{id:1,score:.69},{id:2,score:.87},{id:2,score:2}]}).map(x=>x.source),['c','b'])
+})
+
+test('missing KB can answer from cached public evidence without saving model output or raw question',async t=>{
+  const {discoverDocs}=await import('../src/web.ts')
+  const {req,env,db}=fixture()
+  db.exec(readFileSync(new URL('../migrations/0006_web_evidence.sql',import.meta.url),'utf8'))
+  env.WEB_DOCS='1';env.RERANK_MODEL='rank'
+  const q='Deferrable Operator trong Airflow là gì?'
+  const urls=discoverDocs(q)
+  for(const url of urls)db.prepare('INSERT INTO web_evidence VALUES (?,?,?,?,?)').run(url,'Airflow','Deferrable Operators','A deferrable operator can suspend while a trigger runs separately, freeing a worker slot.',Math.floor(Date.now()/1000))
+  const fetchMock=t.mock.method(globalThis,'fetch',()=>{throw new Error('Cached page must not refetch')})
+  env.AI.run=async(model)=>model==='emb'?{data:[[1]]}:model==='rank'?{response:[{id:0,score:.91}]}:{response:'SUPPORTED\nGiải phóng worker slot trong lúc chờ trigger. [Source 1]'}
+  const response=await req('/ask',{question:q},{Authorization:'Bearer test-fallback-key'})
+  const value=await response.json()
+  assert.equal(response.status,200)
+  assert.equal(value.reason,'web_grounded')
+  assert.equal(value.web.reused,1)
+  assert.equal(value.web.saved,0)
+  assert.equal(value.sources[0].source,urls[0])
+  assert.equal(fetchMock.mock.callCount(),0)
+  assert.equal(db.prepare('SELECT count(*) n FROM web_evidence').get().n,urls.length)
+})
+
+test('web fallback does not label a retrieval outage as a knowledge gap',async()=>{
+  const {env,req}=fixture()
+  env.WEB_DOCS='1';env.RERANK_MODEL='rank'
+  env.AI.run=async()=>{throw new Error('AI down')}
+  const response=await req('/ask',{question:'Deferrable Operator trong Airflow là gì?'},{Authorization:'Bearer test-fallback-key'})
+  const value=await response.json()
+  assert.equal(response.status,503)
+  assert.equal(value.reason,'retrieval_unavailable')
+  assert.equal(value.web,undefined)
+})

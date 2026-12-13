@@ -34,7 +34,8 @@
     "RERANK_MODEL": "@cf/baai/bge-reranker-base",
     "KNOWLEDGE_RELEASES": "1",
     "ASK_TELEMETRY": "1",
-    "GRAPH_MODE": "trial"
+    "GRAPH_MODE": "trial",
+    "WEB_DOCS": "1"
   },
   "observability": {
     "enabled": true

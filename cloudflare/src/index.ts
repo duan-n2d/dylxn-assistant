@@ -3,7 +3,8 @@ import { buildGroundedContext, buildMatchQuery, fuse, SYSTEM_PROMPT, userPrompt,
 import { PAGE } from './page'
 import { normalizeStudyQuestion, verifiedDefinition } from './faq'
 import { studySearchQuery } from './search-query'
-import { citeVerbatim, readAnswer } from './answer'
+import { citationNumbers, citeVerbatim, readAnswer } from './answer'
+import { rankWeb, retrieveWeb, saveWebEvidence } from './web'
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
@@ -22,6 +23,7 @@ interface Env {
   KNOWLEDGE_RELEASES?: string
   ASK_TELEMETRY?: string
   GRAPH_MODE?: string
+  WEB_DOCS?: string
   LLM_MODEL: string
   RETRIEVAL_LIMIT: string
   CONTEXT_MAX_CHARS: string
@@ -66,7 +68,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'graph-trial-v9' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'web-docs-v11' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -119,7 +121,7 @@ const requireAccess = async (c: import('hono').Context<{Bindings:Env}>, next: im
 }
 app.use('/ask',requireAccess)
 app.use('/models',requireAccess)
-app.get('/models',(c)=>c.json({graphTrial:c.env.GRAPH_MODE==='trial',models:[
+app.get('/models',(c)=>c.json({graphTrial:c.env.GRAPH_MODE==='trial',webDocs:c.env.WEB_DOCS==='1',models:[
   {id:'cloudflare',name:'Cloudflare · Gemma (mặc định)',provider:'cloudflare',model:c.env.LLM_MODEL},
   ...savedProfiles(c.env.MODEL_PROFILES).map(({id,name,provider,model})=>({id,name,provider,model})),
 ]}))
@@ -244,27 +246,61 @@ app.post('/ask', async (c) => {
   const {context,sources,usedChunkIds}=buildGroundedContext(chunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
   graph.retained=usedChunkIds.filter(x=>graphOnly.has(x)).length
   if(graph.added&&!graph.retained)graph.state='not_retained'
-  if(!sources.length){
-    if(degraded)return unavailable('retrieval_unavailable','Một phần tìm kiếm tạm thời bị gián đoạn. Chưa thể kết luận kho không có tài liệu.')
-    return output({answer:'Tài liệu hiện tại không đủ thông tin để trả lời.',grounded:false,reason:'no_relevant',sources:[]},200,'no_relevant')
+  const generate=(evidence:string,maxTokens:number,webFallback=false)=>{
+    const messages=[
+      {role:'system' as const,content:SYSTEM_PROMPT},
+      {role:'user' as const,content:userPrompt(question,evidence)},
+    ]
+    return profile?callExternal(profile,messages):c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:maxTokens,...(webFallback?{temperature:0,chat_template_kwargs:{enable_thinking:false}}:{})})
   }
 
-  const messages=[
-    {role:'system' as const,content:SYSTEM_PROMPT},
-    {role:'user' as const,content:userPrompt(question,context)},
-  ]
-  const inference=await trace.run('generation',profile?46000:38000,()=>profile
-    ?callExternal(profile,messages)
-    :c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:context.length>650?1200:768}))
+  // Only a healthy miss can trigger public documentation lookup.
+  // A retrieval outage, model timeout, or invalid citation is not evidence of a missing document.
+  const missing=async(reason:'no_relevant'|'insufficient')=>{
+    const base={answer:'Tài liệu hiện tại không đủ thông tin để trả lời.',grounded:false,reason,sources:[]}
+    if(c.env.WEB_DOCS!=='1'||!c.env.RERANK_MODEL||degraded)return output(base,200,reason)
+    const attempt=await trace.run('web',5800,()=>retrieveWeb(c.env.DB,question))
+    const noAnswer=(state:string,check?:string)=>output({...base,check,web:{state}},200,reason)
+    if(attempt.status!=='ok')return noAnswer('unavailable')
+    const {candidates,state}=attempt.value
+    if(!candidates.length)return noAnswer(state)
+    const ranks=await trace.run('web_rank',5500,()=>c.env.AI.run(c.env.RERANK_MODEL!,{
+      query:question,contexts:candidates.map(x=>({text:x.title+'\n'+x.content})),
+    }))
+    if(ranks.status!=='ok')return noAnswer('unavailable')
+    const selection=rankWeb(candidates,ranks.value)
+    const web=buildGroundedContext(selection,5000)
+    if(!web.sources.length)return noAnswer('no_match')
+    const reference=(check:string)=>{
+      if((selection[0]?.score??0)<0.65)return noAnswer('answer_unverified',check)
+      return output({answer:'Mình tìm được tài liệu chính thức, nhưng chưa tạo được câu trả lời có trích dẫn hợp lệ. Bạn có thể xem nguồn bên dưới.',
+        grounded:false,reason:'web_reference',check,sources:web.sources.slice(0,1),web:{state:'reference'}},200,'web_reference')
+    }
+    const answer=await trace.run('web_answer',profile?30000:32000,()=>generate(web.context,1400,true))
+    if(answer.status!=='ok')return reference(answer.status)
+    const result=readAnswer(answer.value,web.sources.length)
+    if(result.status==='insufficient')return noAnswer('insufficient')
+    if(result.status==='unverified')return reference(result.check)
+    const ids=new Set(citationNumbers(result.answer).map(i=>web.usedChunkIds[i-1]))
+    const cited=selection.filter(x=>ids.has(x.chunk_id))
+    const write=await trace.run('web_save',1300,()=>saveWebEvidence(c.env.DB,cited))
+    return output({answer:result.answer,grounded:true,reason:'web_grounded',sources:web.sources,
+      web:{state:'answered',reused:cited.filter(x=>x.cached).length,saved:write.status==='ok'?write.value:0,
+        saveStatus:write.status}},200,'web_grounded')
+  }
+  if(!sources.length){
+    if(degraded)return unavailable('retrieval_unavailable','Một phần tìm kiếm tạm thời bị gián đoạn. Chưa thể kết luận kho không có tài liệu.')
+    return missing('no_relevant')
+  }
+
+  const inference=await trace.run('generation',profile?46000:38000,()=>generate(context,context.length>650?1200:768))
   if(inference.status!=='ok')return unavailable(
     inference.status==='timeout'?'generation_timeout':'generation_unavailable',
     profile?'Model bên ngoài chưa trả lời. Kiểm tra cấu hình hoặc thử lại.':'Model trả lời tạm thời không phản hồi. Bạn thử lại sau nhé.',
     profile?502:503,
   )
   const verified=readAnswer(inference.value,sources.length)
-  if(verified.status==='insufficient')return output({
-    answer:'Tài liệu hiện tại không đủ thông tin để trả lời.',grounded:false,reason:'insufficient',sources:[],
-  },200,'insufficient')
+  if(verified.status==='insufficient')return missing('insufficient')
   if(verified.status==='unverified'){
     const first=pool.findIndex(x=>x.chunk_id===chunks[0]?.chunk_id)
     const strong=first>=0&&rerank?.some(x=>x.id===first&&x.score>=0.85)

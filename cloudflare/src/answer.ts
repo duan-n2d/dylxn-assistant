@@ -3,6 +3,8 @@ export type AnswerResult =
   | { status: 'insufficient' }
   | { status: 'unverified'; check: 'no_content'|'truncated'|'format'|'citation' }
 
+export const citationNumbers=(answer:string)=>Array.from(answer.matchAll(/\[Source (\d+)\]/g),m=>Number(m[1]))
+
 export function readAnswer(result: unknown, sourceCount: number): AnswerResult {
   const out=result as {
     response?: unknown
@@ -15,10 +17,12 @@ export function readAnswer(result: unknown, sourceCount: number): AnswerResult {
   if(typeof content!=='string'||!content.trim()) return {status:'unverified',check:'no_content'}
   const [line,...other]=content.trim().split(/\r?\n/)
   if(line?.trim()==='INSUFFICIENT') return {status:'insufficient'}
-  const answer=other.join('\n').trim()
+  const answer=other.join('\n').trim().replace(/\[(?:Nguồn|Source)\s*\[?(\d+)\]?\]/giu,'[Source $1]')
+    .replace(/\[Source\s+(\d+(?:\s*,\s*(?:Source\s+)?\d+)+)\]/gi,(_,group:string)=>
+    group.split(',').map(x=>'[Source '+x.replace(/Source/i,'').trim()+']').join(' '))
   if(line?.trim()!=='SUPPORTED'||!answer) return {status:'unverified',check:'format'}
-  const numbers=Array.from(answer.matchAll(/\[Source (\d+)\]/g),m=>Number(m[1]))
-  if(!numbers.length || numbers.some(i=>i<1||i>sourceCount)) return {status:'unverified',check:'citation'}
+  const numbers=citationNumbers(answer)
+  if(/\[(?:Source|Nguồn)\b/iu.test(answer.replace(/\[Source \d+\]/g,'')) || !numbers.length || numbers.some(i=>i<1||i>sourceCount)) return {status:'unverified',check:'citation'}
   return {status:'supported',answer}
 }
 

@@ -37,7 +37,7 @@ input[type=checkbox]{display:inline;width:auto;margin:0 .35rem .9rem 0}button.pr
 </section>
 <form class="card" id="question">
 <label>Câu hỏi<textarea id="q" rows="3" maxlength="2000" required placeholder="Ví dụ: Graph Engineer là gì?"></textarea></label>
-<p class="muted">Có tài liệu về Graph, RAG và Data Modeling.</p>
+<p class="muted">Có tài liệu về Graph, RAG và Data Modeling.<span id="webNotice" hidden> Nếu kho thiếu, app sẽ tìm thêm trong tài liệu kỹ thuật chính thức.</span></p>
 <div class="example row" aria-label="Câu gợi ý">
 <button data-question="Graph Engineer là gì?" type="button">Graph Engineer</button>
 <button data-question="SCD Type 2 lưu lịch sử thế nào?" type="button">SCD Type 2</button>
@@ -88,6 +88,7 @@ async function start(){
     const config=await api("/models");
     state.saved=config.models;
     $("graphOption").hidden=config.graphTrial!==true;
+    $("webNotice").hidden=config.webDocs!==true;
     state.invite=null;
     $("openInvite").hidden=true;
     $("gate").hidden=true;$("main").hidden=false;$("out").hidden=false;
@@ -171,7 +172,15 @@ function renderSources(list){
     d.className="source-details";d.id="nguon-"+(i+1);d.dataset.source=x.source;d.dataset.title=x.title;
     label.textContent=x.title+(x.heading?" › "+x.heading:"");
     text.textContent=x.excerpt||x.source;
-    d.append(label,text);li.append(d);$("sources").append(li);
+    d.append(label,text);
+    if(x.source.startsWith("https://")){
+      const u=new URL(x.source);
+      if(["airflow.apache.org","docs.getdbt.com","duckdb.org","learn.microsoft.com"].includes(u.hostname)){
+        const link=document.createElement("a");link.href=u.href;link.textContent="Mở tài liệu chính thức ↗";
+        link.target="_blank";link.rel="noopener noreferrer";d.append(link);
+      }
+    }
+    li.append(d);$("sources").append(li);
   });
 }
 $("model").onchange=updateInfo;
@@ -194,15 +203,20 @@ $("question").onsubmit=async e=>{
   const payload={question:$("q").value,modelId:p?"temporary":selected,graph:!$("graphOption").hidden&&$("g").checked};
   if(p)payload.custom={provider:p.provider,model:p.model,key:p.key};
   $("result").hidden=false;const result=$("result").dataset;
-  for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
+  for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained","webState","webSaved","webReused"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
   try{
     const d=await api("/ask",payload,headers=>{result.timing=headers.get("Server-Timing")||""});
     if(d.knowledgeRelease)result.release=d.knowledgeRelease;
     result.grounded=String(d.grounded);result.reason=d.reason||"";result.status="200";result.retrieval=d.retrieval||"";result.check=d.check||"";
     result.graphState=d.graph?.state||"";result.graphAdded=String(d.graph?.added||0);result.graphRetained=String(d.graph?.retained||0);
+    result.webState=d.web?.state||"";result.webSaved=String(d.web?.saved||0);result.webReused=String(d.web?.reused||0);
     renderSources(d.sources);
     renderAnswer(d.answer||"Model không trả về câu trả lời.",d.sources);
     $("by").textContent=d.reason==="definition"?"Trích trực tiếp từ tài liệu Dylxn.":d.reason==="no_relevant"?"Chưa tìm được nguồn đủ liên quan.":d.reason==="insufficient"?"Có tài liệu cùng chủ đề, nhưng không nêu chi tiết được hỏi.":d.reason==="reference_only"?"Đoạn tham khảo, không phải câu trả lời đã xác minh.":d.reason==="unverified"?"Model chưa trả về câu trả lời có thể đối chiếu.":"Model: "+providerName(d.provider)+" · "+d.model;
+    if(d.reason==="web_grounded")$("by").textContent=d.web?.reused?"Dùng lại nguồn web đã lưu.":"Trả lời từ tài liệu chính thức ngoài kho.";
+    else if(d.reason==="web_reference")$("by").textContent="Nguồn tham khảo, chưa ghi vào kho.";
+    else if(d.web?.state==="no_match"||d.web?.state==="insufficient")$("by").textContent="Chưa tìm được nguồn chính thức đủ rõ. Thử ghi thêm tên công nghệ hoặc thuật ngữ đầy đủ.";
+    else if(d.web?.state)$("by").textContent="Chưa xác minh được câu trả lời từ nguồn web.";
     if(d.retrieval==="degraded")$("by").textContent+=" Đang dùng kết quả tìm kiếm dự phòng.";
     if(d.graph?.retained)$("by").textContent+=" GraphRAG đã bổ sung "+d.graph.retained+" đoạn nguồn.";
     else if(payload.graph)$("by").textContent+=" GraphRAG không thêm nguồn cho câu này.";
