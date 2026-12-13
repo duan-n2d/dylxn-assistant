@@ -429,7 +429,7 @@ test('Kafka overview reuses the matching saved section through the ask route',as
     'Producers publish events to topics. Consumers read them. Topics are partitioned across brokers.',Math.floor(Date.now()/1000))
   const fetchMock=t.mock.method(globalThis,'fetch',()=>{throw new Error('Matching overview must not refetch')})
   env.AI.run=async(model)=>model==='emb'?{data:[[1]]}:model==='rank'?{response:[{id:0,score:.91}]}:{response:'SUPPORTED\nProducer ghi sự kiện vào topic. [Source 1]'}
-  const response=await req('/ask',{question:'Kafka gồm?'},{Authorization:'Bearer test-fallback-key'})
+  const response=await req('/ask',{question:'Kafka gồm?',...openFallback},{Authorization:'Bearer test-fallback-key'})
   const value=await response.json()
   assert.equal(value.reason,'web_grounded')
   assert.equal(value.web.reused,1)
@@ -683,4 +683,92 @@ test('direct contrast requires both explicit leads in the same release chapter a
   assert.deepEqual(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one,{...two,source:'knowledge/other/scd.md'}]),[])
   assert.deepEqual(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one]),[])
   assert.deepEqual(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one,{...two,content:'Trong ghi chú này, Type 2 lưu toàn bộ lịch sử và Type 1 không lưu lịch sử.'}]),[])
+})
+
+const roadmap='Một lộ trình cụ thể học AI Engineer'
+const fallbackAuth={Authorization:'Bearer test-fallback-key'}
+const openFallback={fallbackModelId:'temporary',fallbackCustom:{provider:'openrouter',model:'vendor/test-model',key:'fake-provider-key'}}
+const complete=(content,annotations=[],finish_reason='stop')=>Response.json({
+  choices:[{finish_reason,message:{content,annotations}}],
+})
+test('roadmap miss uses one bounded OpenRouter search call, labeled and never written',async t=>{
+  const {req,env,db}=fixture()
+  db.exec(readFileSync(new URL('../migrations/0006_web_evidence.sql',import.meta.url),'utf8'))
+  env.WEB_DOCS='1';env.RERANK_MODEL='rank'
+  const fetchMock=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(url,'https://openrouter.ai/api/v1/chat/completions')
+    assert.equal(options.headers.Authorization,'Bearer fake-provider-key')
+    assert.equal(options.redirect,'error')
+    const sent=JSON.parse(options.body)
+    assert.deepEqual(sent.messages.filter(x=>x.role==='user'),[{role:'user',content:roadmap}])
+    assert.deepEqual(sent.tools,[{type:'openrouter:web_search',parameters:{engine:'exa',max_results:3,max_uses:1}}])
+    assert.equal(sent.max_tool_calls,1)
+    return complete('Tuần 1: Python và API. Tuần 2: xây RAG có kiểm thử.',[
+      {type:'url_citation',url_citation:{url:'https://scikit-learn.org/stable/',title:'Scikit-learn'}},
+      {type:'url_citation',url:'https://scikit-learn.org/stable/'},
+      {type:'url_citation',url:'javascript:alert(1)'},
+      {type:'url_citation',url:'https://secret@example.org/'},
+      {type:'fabricated',url:'https://example.org/not-a-citation'},
+    ])
+  })
+  assert.equal((await req('/ask',{question:roadmap,...openFallback})).status,401)
+  const unconfigured=await(await req('/ask',{question:roadmap},fallbackAuth)).json()
+  assert.equal(unconfigured.reason,'no_relevant')
+  assert.equal(fetchMock.mock.callCount(),0)
+  const res=await req('/ask',{question:roadmap,...openFallback},fallbackAuth)
+  const value=await res.json()
+  assert.equal(res.status,200)
+  assert.equal(value.reason,'api_fallback')
+  assert.equal(value.fallback.state,'provider_references')
+  assert.equal(value.provider,'openrouter')
+  assert.equal(value.grounded,false)
+  assert.match(value.answer,/Tuần 1/)
+  assert.deepEqual(value.sources.map(x=>x.source),['https://scikit-learn.org/stable/'])
+  assert.equal(fetchMock.mock.callCount(),1)
+  assert.equal(db.prepare('SELECT count(*) n FROM web_evidence').get().n,0)
+})
+test('Gemini fallback only receives the question and has no fictitious web attribution',async t=>{
+  const {req,env,db}=fixture()
+  env.MODEL_PROFILES=JSON.stringify([{id:'my-gemini',name:'Gemini riêng',provider:'gemini',key:'sample-key',model:'test-gemini'}])
+  db.prepare('INSERT INTO chunks_fts VALUES (?,?,?,?,?,?)').run('ai','private.md','AI Engineer','','Nội dung không chia sẻ.', '{}')
+  env.AI.run=async model=>model==='emb'?{data:[[1]]}:{response:'INSUFFICIENT'}
+  const fetchMock=t.mock.method(globalThis,'fetch',async(url,{body})=>{
+    assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions')
+    const sent=JSON.parse(body)
+    assert.ok(!sent.tools)
+    assert.doesNotMatch(body,/Nội dung không chia sẻ/)
+    assert.deepEqual(sent.messages.filter(x=>x.role==='user'),[{role:'user',content:roadmap}])
+    return complete('Bắt đầu từ Python và viết một ứng dụng RAG nhỏ.',[{type:'url_citation',url:'https://example.org/'}])
+  })
+  const d=await(await req('/ask',{question:roadmap,fallbackModelId:'my-gemini'},fallbackAuth)).json()
+  assert.equal(d.reason,'api_fallback')
+  assert.equal(d.fallback.state,'unverified')
+  assert.deepEqual(d.sources,[])
+  assert.equal(fetchMock.mock.callCount(),1)
+})
+test('provider refuses, truncates, or fails without creating a second charged call',async t=>{
+  const {req}=fixture()
+  let calls=0
+  t.mock.method(globalThis,'fetch',async()=>++calls===1?new Response('',{status:429}):complete('Dở dang',[],'length'))
+  for(const expected of ['error','invalid']){
+    const d=await(await req('/ask',{question:roadmap,...openFallback},fallbackAuth)).json()
+    assert.equal(d.reason,'no_relevant')
+    assert.equal(d.fallback.state,expected)
+    assert.equal(d.grounded,false)
+    assert.deepEqual(d.sources,[])
+  }
+  assert.equal(calls,2)
+})
+test('choosing fallback does not call it on a grounded answer, bad profile, or local outage',async t=>{
+  const {req,env,db}=fixture()
+  const f=t.mock.method(globalThis,'fetch',()=>{throw new Error('No external call expected')})
+  db.prepare('INSERT INTO chunks_fts VALUES (?,?,?,?,?,?)').run('oltp','oltp.md','OLTP','','OLTP ghi giao dịch.', '{}')
+  const good=await(await req('/ask',{question:'OLTP là gì?',...openFallback},fallbackAuth)).json()
+  assert.equal(good.grounded,true)
+  assert.equal((await req('/ask',{question:roadmap,fallbackModelId:'invalid'},fallbackAuth)).status,422)
+  env.AI.run=async()=>{throw new Error('embedding unavailable')}
+  const failure=await req('/ask',{question:roadmap,...openFallback},fallbackAuth)
+  assert.equal(failure.status,503)
+  assert.equal((await failure.json()).reason,'retrieval_unavailable')
+  assert.equal(f.mock.callCount(),0)
 })
