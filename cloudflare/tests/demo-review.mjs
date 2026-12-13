@@ -578,3 +578,10 @@ test('web answer judge is batched, gates output on every claim, and fails closed
   assert.equal(down.check,'verify_error')
   assert.equal(db.prepare('SELECT content FROM web_evidence').get().content,body)
 })
+
+test('premise guidance is domain-neutral and does not treat missing evidence as a contradiction',async()=>{
+  const {EVIDENCE_SYSTEM}=await import('../src/evidence-answer.ts')
+  assert.match(EVIDENCE_SYSTEM,/the cited source explicitly contradicts that premise/)
+  assert.match(EVIDENCE_SYSTEM,/neither answers nor explicitly contradicts/)
+  assert.doesNotMatch(EVIDENCE_SYSTEM,/SQL Server|Kafka|Airflow/)
+})

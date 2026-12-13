@@ -72,7 +72,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'verified-claims-v17' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'corrected-premise-v18' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)

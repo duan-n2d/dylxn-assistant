@@ -76,3 +76,9 @@ Graph Engineer curated definition did not enter the web lane.
   the largest variable (1.17–5.02 s). Curated answers don't invoke this judge.
 - The local-only evaluation worker accepts fixed cases. A temporary authenticated
   binding-probe route used for live QA was removed before enabling verification.
+
+Round 4: model now corrects a premise only if the cited source explicitly
+contradicts it. The SQL Server false premise was corrected and passed the
+judge. A false TaskFlow version initially never reached generation: the
+ranking model did not keep the correct official documentation. A request for
+the exact release date remained unanswered.
