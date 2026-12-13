@@ -12,7 +12,7 @@ import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
 import { accessClaims, accessNonce, fromCookie, sessionAge, sessionCookie, signAccess } from './access'
-import { callExternal, savedProfiles, temporaryProfile } from './models'
+import { callExternal, callFallback, savedProfiles, temporaryProfile } from './models'
 
 interface Env {
   AI: { run(model: string, input: unknown): Promise<unknown> }
@@ -171,7 +171,7 @@ async function keywordCandidates(env: Env, question: string, limit: number, acti
 }
 
 app.post('/ask', async (c) => {
-  const body = await c.req.json<{ question?: unknown; modelId?: unknown; custom?: unknown; graph?: unknown; fastCurated?: unknown }>().catch(() => ({ question: undefined, modelId: undefined, custom: undefined, graph: undefined, fastCurated: undefined }))
+  const body = await c.req.json<{ question?: unknown; modelId?: unknown; custom?: unknown; graph?: unknown; fastCurated?: unknown; fallbackModelId?:unknown; fallbackCustom?:unknown }>().catch(() => ({} as Record<string,unknown>))
   const question = typeof body.question === 'string' ? body.question.trim() : ''
   if (!question || question.length > 2000) return c.json({ detail: 'question is required (max 2000 chars)' }, 422)
 
@@ -179,6 +179,10 @@ app.post('/ask', async (c) => {
   const profile=modelId==='temporary' ? temporaryProfile(body.custom) :
     savedProfiles(c.env.MODEL_PROFILES).find(p=>p.id===modelId)
   if (modelId!=='cloudflare' && !profile) return c.json({detail:'Model hoặc khóa không hợp lệ.'},422)
+  const fallback=body.fallbackModelId==='temporary'?temporaryProfile(body.fallbackCustom):
+    savedProfiles(c.env.MODEL_PROFILES).find(p=>p.id===body.fallbackModelId)
+  if(body.fallbackModelId!==undefined&&!fallback)return c.json({detail:'Model hoặc khóa dự phòng không hợp lệ.'},422)
+  const reserve=fallback?14000:0
 
   const trace=new AskTrace()
   let active:Snapshot|null=null
@@ -284,15 +288,25 @@ app.post('/ask', async (c) => {
   // A retrieval outage, model timeout, or invalid citation is not evidence of a missing document.
   const missing=async(reason:'no_relevant'|'insufficient')=>{
     const base={answer:'Tài liệu hiện tại không đủ thông tin để trả lời.',grounded:false,reason,sources:[]}
-    if(c.env.WEB_DOCS!=='1'||!c.env.RERANK_MODEL||degraded)return output(base,200,reason)
-    const noAnswer=(state:string,check?:string)=>output({...base,check,web:{state}},200,reason)
-    const attempt=await trace.run('web',5800,signal=>retrieveWeb(c.env.DB,question,signal),5500)
+    const afterMiss=async(candidate:Record<string,unknown>)=>{
+      if(!fallback||degraded)return output(candidate,200,String(candidate.reason))
+      // Intentionally send only the question, not the retrieved private context.
+      const reply=await trace.run('api_fallback',18500,signal=>callFallback(fallback,question,signal),3500)
+      if(reply.status!=='ok'||!reply.value)return output({...candidate,
+        fallback:{state:reply.status==='ok'?'invalid':reply.status}},200,String(candidate.reason))
+      return output({...candidate,...reply.value,provider:fallback.provider,model:fallback.model,
+        reason:'api_fallback',grounded:false,
+        fallback:{state:reply.value.sources.length?'provider_references':'unverified'}},200,'api_fallback')
+    }
+    if(c.env.WEB_DOCS!=='1'||!c.env.RERANK_MODEL||degraded)return afterMiss(base)
+    const noAnswer=(state:string,check?:string)=>afterMiss({...base,check,web:{state}})
+    const attempt=await trace.run('web',5800,signal=>retrieveWeb(c.env.DB,question,signal),5500,reserve)
     if(attempt.status!=='ok')return noAnswer(attempt.status==='budget'?'budget':'unavailable')
     const {candidates,state}=attempt.value
     if(!candidates.length)return noAnswer(state)
     const ranks=await trace.run('web_rank',5500,()=>c.env.AI.run(c.env.RERANK_MODEL!,{
       query:webRankingQuery(question),contexts:candidates.map(x=>({text:x.title+'\n'+x.content})),
-    }))
+    }),1,reserve)
     if(ranks.status!=='ok')return noAnswer(ranks.status==='budget'?'budget':'unavailable')
     const selection=rankWeb(candidates,ranks.value)
     const web=buildGroundedContext(selection,5000)
@@ -300,8 +314,8 @@ app.post('/ask', async (c) => {
     const contract=c.env.WEB_EVIDENCE_CONTRACT==='1'
     const reference=(check:string)=>{
       if(!contract&&(selection[0]?.score??0)<0.65)return noAnswer('answer_unverified',check)
-      return output({answer:'Mình tìm được tài liệu chính thức, nhưng chưa đối chiếu được câu trả lời với đoạn nguồn. Bạn có thể xem tài liệu bên dưới.',
-        grounded:false,reason:'web_reference',check,sources:web.sources.slice(0,1),web:{state:'reference',contract:contract?'evidence':'legacy'}},200,'web_reference')
+      return afterMiss({answer:'Mình tìm được tài liệu chính thức, nhưng chưa đối chiếu được câu trả lời với đoạn nguồn. Bạn có thể xem tài liệu bên dưới.',
+        grounded:false,reason:'web_reference',check,sources:web.sources.slice(0,1),web:{state:'reference',contract:contract?'evidence':'legacy'}})
     }
     const packet=contract?evidencePacket(question,web.sources.map(({title,heading,source},i)=>({id:i+1,title,heading,source,body:web.bodies[i]}))):null
     const answer=await trace.run('web_answer',profile?30000:32000,signal=>{
@@ -314,7 +328,7 @@ app.post('/ask', async (c) => {
         messages,max_tokens:1100,temperature:0,chat_template_kwargs:{enable_thinking:false},
         ...(c.env.WEB_NATIVE_JSON==='1'&&c.env.LLM_MODEL==='@cf/google/gemma-4-26b-a4b-it'?{response_format:evidenceResponseFormat}:{}),
       })
-    },4500)
+    },4500,reserve)
     if(answer.status!=='ok')return reference(answer.status)
     const result=packet?validateEvidenceAnswer(answer.value,packet.passages):readAnswer(answer.value,web.sources.length)
     if(result.status==='insufficient')return noAnswer('insufficient')
@@ -323,7 +337,7 @@ app.post('/ask', async (c) => {
     if(packet&&'claims' in result&&c.env.WEB_VERIFY_CLAIMS==='1'){
       const passages=new Map(packet.passages.map(p=>[p.id,p.text]))
       const rows=result.claims.map(claim=>({claim:claim.text,evidence:claim.evidenceIds.map(id=>passages.get(id)!)}))
-      const checked=await trace.run('web_verify',1800,()=>c.env.AI.run(VERIFIER,verificationInput(rows)),750)
+      const checked=await trace.run('web_verify',1800,()=>c.env.AI.run(VERIFIER,verificationInput(rows)),750,reserve)
       if(checked.status!=='ok')return reference('verify_'+checked.status)
       const scores=scoresFor(checked.value,rows.length)
       if(!scores)return reference('verify_invalid')

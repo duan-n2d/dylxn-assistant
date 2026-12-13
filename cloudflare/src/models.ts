@@ -38,3 +38,38 @@ export async function callExternal(profile: Profile, messages: Message[], maxTok
   if (!res.ok) throw new Error('Provider HTTP '+res.status)
   return res.json()
 }
+
+const FALLBACK_PROMPT='Answer in the language of the question. For learning plans, give concrete phases, exercises, a project and how to verify progress. Be clear about assumptions and uncertainty. Do not invent citations or claim to have used the Dylxn knowledge base. When a web search tool is available and useful, look for primary sources before answering.'
+export async function callFallback(profile:Profile,question:string,signal:AbortSignal) {
+  const response=await fetch(routes[profile.provider],{
+    method:'POST',redirect:'error',signal,
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+profile.key},
+    body:JSON.stringify({model:profile.model,stream:false,max_tokens:1400,
+      messages:[{role:'system',content:FALLBACK_PROMPT},{role:'user',content:question}],
+      // Explicit bounded search; no client-side tool execution or link fetching.
+      ...(profile.provider==='openrouter'?{max_tool_calls:1,tools:[{type:'openrouter:web_search',parameters:{engine:'exa',max_results:3,max_uses:1}}]}:{}),
+    }),
+  })
+  if(!response.ok)throw new Error('Fallback provider HTTP '+response.status)
+  const payload=await response.json() as {choices?:Array<{finish_reason?:string;message?:{content?:unknown;annotations?:unknown}}> }
+  const choice=payload?.choices?.[0], raw=choice?.message?.content
+  if(choice?.finish_reason!=='stop'||typeof raw!=='string'||!raw.trim()||raw.length>16000)return null
+  // Only API annotations are candidate references. Model text never creates source records.
+  const refs: Array<{title:string;source:string;heading:null;excerpt:string;origin:'provider'}>=[]
+  const seen=new Set<string>()
+  const annotations=choice?.message?.annotations
+  if(profile.provider==='openrouter'&&Array.isArray(annotations))for(const item of annotations.slice(0,32)){
+    if(item?.type!=='url_citation')continue
+    const {url,title}=item.url_citation??item
+    if(typeof url!=='string'||url.length>2048)continue
+    try{
+      const u=new URL(url)
+      if(u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||seen.has(u.href))continue
+      seen.add(u.href)
+      refs.push({title:typeof title==='string'&&title.trim()?title.trim().slice(0,160):u.hostname,
+        source:u.href,heading:null,excerpt:'Nguồn do nhà cung cấp trả về, chưa được Dylxn kiểm chứng.',origin:'provider'})
+      if(refs.length>=5)break
+    }catch{continue}
+  }
+  return {answer:raw.trim(),sources:refs}
+}

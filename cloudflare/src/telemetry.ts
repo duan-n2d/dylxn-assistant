@@ -1,5 +1,5 @@
 /** Per-request diagnostics: fixed stage names, durations and status only. */
-type Stage = 'snapshot'|'faq'|'semantic'|'keyword'|'graph'|'rerank'|'generation'|'curated_verify'|'web'|'web_rank'|'web_answer'|'web_verify'|'web_save'
+type Stage = 'snapshot'|'faq'|'semantic'|'keyword'|'graph'|'rerank'|'generation'|'curated_verify'|'web'|'web_rank'|'web_answer'|'web_verify'|'web_save'|'api_fallback'
 type Failure = 'error'|'timeout'|'budget'
 export type Attempt<T> = {status:'ok';value:T}|{status:Failure}
 type Phase = {ms:number;status:'ok'|Failure}
@@ -13,8 +13,8 @@ export class AskTrace {
 
   remainingMs() { return Math.max(0,Math.floor(this.budgetMs-(performance.now()-this.start))) }
 
-  async run<T>(name:Stage,ms:number,fn:(signal:AbortSignal)=>Promise<T>, minUsefulMs=1):Promise<Attempt<T>> {
-    const remaining=this.remainingMs()
+  async run<T>(name:Stage,ms:number,fn:(signal:AbortSignal)=>Promise<T>, minUsefulMs=1, reserveMs=0):Promise<Attempt<T>> {
+    const remaining=Math.max(0,this.remainingMs()-reserveMs)
     if(remaining<minUsefulMs){
       this.stages[name]={ms:0,status:'budget'}
       return {status:'budget'}

@@ -24,6 +24,8 @@ input[type=checkbox]{display:inline;width:auto;margin:0 .35rem .9rem 0}button.pr
 </details>
 <section class="card"><label for="model">Model trả lời</label><select id="model"></select>
 <p class="muted" id="modelInfo"></p>
+<label for="fallbackModel">Model API dự phòng khi không đủ nguồn</label><select id="fallbackModel"></select>
+<p class="muted" id="fallbackInfo">Tắt: không gọi API dự phòng.</p>
 <details id="setup"><summary>Thêm model bằng API key</summary>
 <p class="muted">Đặt tên để dễ chọn. Key chỉ giữ trong tab này và gửi đến nhà cung cấp bạn chọn khi hỏi. Hồ sơ dùng lâu dài có thể đặt trong Worker Secret.</p>
 <form id="profile">
@@ -31,13 +33,13 @@ input[type=checkbox]{display:inline;width:auto;margin:0 .35rem .9rem 0}button.pr
 <label>Nhà cung cấp<select id="provider"><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option></select></label>
 <label>Model ID<input id="modelName" maxlength="160" required placeholder="Model ID từ nhà cung cấp"></label>
 <label>API key nhà cung cấp<input id="key" type="password" required maxlength="512" autocomplete="off"></label>
-<button type="submit">Thêm vào danh sách</button>
+<button type="submit">Thêm và chọn làm model dự phòng</button>
 </form></details>
 <button id="remove" type="button" hidden>Xóa model đang chọn khỏi tab</button>
 </section>
 <form class="card" id="question">
 <label>Câu hỏi<textarea id="q" rows="3" maxlength="2000" required placeholder="Ví dụ: Graph Engineer là gì?"></textarea></label>
-<p class="muted">Có tài liệu về Graph, RAG và Data Modeling.<span id="webNotice" hidden> Nếu kho thiếu, app sẽ tìm thêm trong tài liệu kỹ thuật chính thức.</span></p>
+<p class="muted">Có tài liệu về Graph, RAG và Data Modeling.<span id="webNotice" hidden> Nếu kho thiếu, app sẽ tra danh mục tài liệu chính thức đã chọn, không tìm toàn web.</span></p>
 <div class="example row" aria-label="Câu gợi ý">
 <button data-question="Graph Engineer là gì?" type="button">Graph Engineer</button>
 <button data-question="SCD Type 2 lưu lịch sử thế nào?" type="button">SCD Type 2</button>
@@ -55,15 +57,23 @@ const state={saved:[],custom:new Map(),serial:0,invite:null,pairUrl:null,pairUnt
 const providerName=p=>({cloudflare:"Cloudflare",gemini:"Google Gemini",openrouter:"OpenRouter"}[p]||p);
 function updateInfo(){
   const id=$("model").value,p=state.custom.get(id)||state.saved.find(x=>x.id===id);
-  $("remove").hidden=!state.custom.has(id);
+  const fallbackId=$("fallbackModel").value,f=state.custom.get(fallbackId)||state.saved.find(x=>x.id===fallbackId);
+  const removable=state.custom.has(id)?id:state.custom.has(fallbackId)?fallbackId:null;
+  $("remove").hidden=!removable;$("remove").dataset.profile=removable||"";
+  if(removable)$("remove").textContent="Xóa "+state.custom.get(removable).name+" khỏi tab";
   $("modelInfo").textContent=!p?"":p.provider==="cloudflare"
     ?"Model có sẵn, không cần API key."
     :providerName(p.provider)+" · "+p.model+". Nhà cung cấp nhận câu hỏi và đoạn nguồn liên quan; có thể tính phí theo key.";
+  $("fallbackInfo").textContent=!f?"Tắt: không gọi API dự phòng.":providerName(f.provider)+
+    (f.provider==="openrouter"?" có thể tìm web qua Exa.":" trả lời theo kiến thức model, không bật tìm web.")+
+    " Chỉ gửi câu hỏi, không gửi tài liệu Dylxn. Có thể phát sinh phí.";
 }
-function renderModels(selected){
-  const s=$("model");s.replaceChildren();
+function renderModels(selected,fallbackSelected=$("fallbackModel").value){
+  const s=$("model"),f=$("fallbackModel");s.replaceChildren();f.replaceChildren(new Option("Tắt", ""));
   for(const p of [...state.saved,...state.custom.values()]) s.add(new Option(p.name,p.id));
+  for(const p of [...state.saved,...state.custom.values()]) if(p.provider!=="cloudflare")f.add(new Option(p.name,p.id));
   if(selected&&Array.from(s.options).some(o=>o.value===selected))s.value=selected;
+  if(Array.from(f.options).some(o=>o.value===fallbackSelected))f.value=fallbackSelected;
   updateInfo();
 }
 async function api(path,body,onHeaders){
@@ -175,8 +185,8 @@ function renderSources(list){
     d.append(label,text);
     if(x.source.startsWith("https://")){
       const u=new URL(x.source);
-      if(["kafka.apache.org","airflow.apache.org","docs.getdbt.com","duckdb.org","learn.microsoft.com"].includes(u.hostname)){
-        const link=document.createElement("a");link.href=u.href;link.textContent="Mở tài liệu chính thức ↗";
+      if(x.origin==="provider"||["kafka.apache.org","airflow.apache.org","docs.getdbt.com","duckdb.org","learn.microsoft.com"].includes(u.hostname)){
+        const link=document.createElement("a");link.href=u.href;link.textContent=x.origin==="provider"?"Mở nguồn nhà cung cấp ↗":"Mở tài liệu chính thức ↗";
         link.target="_blank";link.rel="noopener noreferrer";d.append(link);
       }
     }
@@ -184,6 +194,7 @@ function renderSources(list){
   });
 }
 $("model").onchange=updateInfo;
+$("fallbackModel").onchange=updateInfo;
 $("profile").onsubmit=e=>{
   e.preventDefault();
   const name=$("alias").value.trim(), model=$("modelName").value.trim(),key=$("key").value.trim();
@@ -193,9 +204,9 @@ $("profile").onsubmit=e=>{
   }
   const id="local-"+(++state.serial);
   state.custom.set(id,{id,name,model,key,provider:$("provider").value});
-  $("profile").reset();$("setup").open=false;renderModels(id);
+  $("profile").reset();$("setup").open=false;renderModels($("model").value,id);
 };
-$("remove").onclick=()=>{state.custom.delete($("model").value);renderModels("cloudflare")};
+$("remove").onclick=()=>{state.custom.delete($("remove").dataset.profile);renderModels($("model").value)};
 $("out").onclick=async()=>{state.custom.clear();clearPair();try{await api("/logout",{});location.reload()}catch{location.reload()}};
 $("question").onsubmit=async e=>{
   e.preventDefault();
@@ -203,6 +214,9 @@ $("question").onsubmit=async e=>{
   const payload={question:$("q").value,modelId:p?"temporary":selected,graph:!$("graphOption").hidden&&$("g").checked};
   if(new URLSearchParams(location.search).get("curated_mode")==="fast")payload.fastCurated=true;
   if(p)payload.custom={provider:p.provider,model:p.model,key:p.key};
+  const fallbackId=$("fallbackModel").value,f=state.custom.get(fallbackId);
+  if(fallbackId)payload.fallbackModelId=f?"temporary":fallbackId;
+  if(f)payload.fallbackCustom={provider:f.provider,model:f.model,key:f.key};
   $("result").hidden=false;const result=$("result").dataset;
   for(const key of ["release","grounded","reason","status","retrieval","timing","check","graphState","graphAdded","graphRetained","webState","webSaved","webReused","webContract","verification","curatedMode","curatedRoute"])delete result[key];$("a").textContent="Đang tìm nguồn và trả lời…";$("by").textContent="";renderSources([]);$("ask").disabled=true;
   try{
@@ -214,13 +228,18 @@ $("question").onsubmit=async e=>{
     result.verification=d.web?.verification||d.verification||"";
     result.webContract=d.web?.contract||"";result.webState=d.web?.state||"";result.webSaved=String(d.web?.saved||0);result.webReused=String(d.web?.reused||0);
     renderSources(d.sources);
-    renderAnswer(d.answer||"Model không trả về câu trả lời.",d.sources);
+    if(d.reason==="api_fallback")$("a").textContent=d.answer;
+    else renderAnswer(d.answer||"Model không trả về câu trả lời.",d.sources);
     $("by").textContent=d.reason==="definition"||d.reason==="comparison"?"Trích trực tiếp từ tài liệu Dylxn.":d.reason==="no_relevant"?"Chưa tìm được nguồn đủ liên quan.":d.reason==="insufficient"?"Có tài liệu cùng chủ đề, nhưng không nêu chi tiết được hỏi.":d.reason==="reference_only"?"Đoạn tham khảo, không phải câu trả lời đã xác minh.":d.reason==="unverified"?"Model chưa trả về câu trả lời có thể đối chiếu.":"Model: "+providerName(d.provider)+" · "+d.model;
     if(d.reason==="web_grounded")$("by").textContent=d.web?.reused?"Dùng lại nguồn web đã lưu.":"Trả lời từ tài liệu chính thức ngoài kho.";
     else if(d.reason==="web_reference")$("by").textContent="Nguồn tham khảo, chưa ghi vào kho.";
     else if(d.web?.state==="no_match"||d.web?.state==="insufficient")$("by").textContent="Chưa tìm được nguồn chính thức đủ rõ. Thử ghi thêm tên công nghệ hoặc thuật ngữ đầy đủ.";
     else if(d.web?.state==="budget")$("by").textContent="Đã hết thời gian cho lượt hỏi này trước khi tra xong nguồn web.";
     else if(d.web?.state)$("by").textContent="Chưa xác minh được câu trả lời từ nguồn web.";
+    if(d.reason==="api_fallback")$("by").textContent="API dự phòng: "+providerName(d.provider)+" · "+d.model+". "+
+      (d.fallback?.state==="provider_references"?"Nguồn do nhà cung cấp trả về; Dylxn chưa kiểm chứng.":"Model không trả nguồn kiểm chứng được. ")+" Không ghi vào kho.";
+    else if(d.fallback?.state)$("by").textContent+=" API dự phòng chưa trả lời được. Kiểm tra key, model hoặc hạn mức.";
+    else if(!fallbackId&&(d.reason==="no_relevant"||d.reason==="insufficient"||d.reason==="web_reference"))$("by").textContent+=" Bạn có thể chọn model API dự phòng ở trên.";
     if(d.curatedRoute==="contrast")$("by").textContent+=" Dùng chế độ chuẩn để đối chiếu các biến thể.";
     if(d.retrieval==="degraded")$("by").textContent+=" Đang dùng kết quả tìm kiếm dự phòng.";
     if(d.graph?.retained)$("by").textContent+=" GraphRAG đã bổ sung "+d.graph.retained+" đoạn nguồn.";
