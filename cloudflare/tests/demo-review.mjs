@@ -670,3 +670,17 @@ test('contrasting variants get the standard path even when a caller opts into fa
   assert.equal(d.curatedRoute,'contrast')
   assert.equal(options.response_format,undefined)
 })
+
+test('direct contrast requires both explicit leads in the same release chapter and exact question scope',async()=>{
+  const {directVariantContrast}=await import('../src/variant-scope.ts')
+  const doc='knowledge/modeling/scd.md'
+  const row=(title,content,source=doc)=>({title,content,heading:null,source})
+  const one=row('Type 1 SCD — overwrite','**Type 1 SCD là gì?** Đây là cách ghi đè giá trị hiện tại, không ghi lại các thay đổi lịch sử.')
+  const two=row('Type 2 SCD với dbt snapshot','Type 2 giữ toàn bộ lịch sử bằng cách thêm một row mới mỗi lần thay đổi, kèm valid_from và valid_to. Ví dụ cấu hình:')
+  assert.equal(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one,two]).length,2)
+  assert.match(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one,two])[0].text,/Type 2 giữ.*valid_to\.$/)
+  assert.deepEqual(directVariantContrast('So sánh SCD Type 2 với Type 1 cho chi phí lưu trữ.',[one,two]),[])
+  assert.deepEqual(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one,{...two,source:'knowledge/other/scd.md'}]),[])
+  assert.deepEqual(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one]),[])
+  assert.deepEqual(directVariantContrast('So sánh SCD Type 2 với Type 1.',[one,{...two,content:'Trong ghi chú này, Type 2 lưu toàn bộ lịch sử và Type 1 không lưu lịch sử.'}]),[])
+})

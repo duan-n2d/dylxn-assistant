@@ -127,3 +127,12 @@ the semantic gate in fast mode; it should use the standard path instead.
 Round 11: explicit multiple variants go to standard even in the fast
 trial. A single Type 2 request passed (1.24 s); Type 2 vs Type 1 got the
 standard route as intended, but still ended reference-only after 23.22 s.
+
+Round 12: an exact two-variant comparison now quotes both explicit
+introductory paragraphs from one pinned chapter when both are available.
+Extra constraints and ambiguous or missing sections still go through the
+normal path. SCD Type 2 vs Type 1 showed both primary sources without a
+generator, 236–464 ms including retrieval (final 362 ms), versus the prior
+23.22 s reference-only response. Hybrid and web TaskFlow still passed live
+smoke after the contrast change. Fast generation remains opt-in; cannot
+infer a tail latency or semantic guarantee from this corpus.

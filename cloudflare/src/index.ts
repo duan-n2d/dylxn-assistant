@@ -7,7 +7,7 @@ import { citationNumbers, citeVerbatim, readAnswer } from './answer'
 import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
 import { EVIDENCE_SYSTEM, evidencePacket, evidenceResponseFormat, renderEvidenceAnswer, validateEvidenceAnswer } from './evidence-answer'
 import { VERIFIER, SUPPORT_THRESHOLD, verificationInput, scoresFor } from './claim-verifier'
-import { comparesVariants, scopeCuratedVariant } from './variant-scope'
+import { comparesVariants, directVariantContrast, scopeCuratedVariant } from './variant-scope'
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
@@ -75,7 +75,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-contrast-routing-v25' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-contrast-extract-v27' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -230,6 +230,14 @@ app.post('/ask', async (c) => {
     trace.run('keyword',4000,()=>keywordCandidates(c.env,searchQuestion===question?question:question+' '+searchQuestion,candidates,active)),
   ])
   degraded=semantic.status!=='ok'||keyword.status!=='ok'
+  if(active&&!profile&&!degraded&&keyword.status==='ok'){
+    const exact=directVariantContrast(question,keyword.value)
+    if(exact.length===2)return output({
+      answer:exact.map(({row,text},i)=>row.title+': '+citeVerbatim(text,i+1)).join('\n\n'),
+      grounded:true,reason:'comparison',provider:'library',model:'Dylxn study guide',curatedMode:'extractive',curatedRoute:'direct_contrast',
+      sources:exact.map(({row,text})=>({title:row.title,source:row.source,heading:null,score:1,excerpt:text})),
+    },200,'comparison')
+  }
   const baseline=fuse(semantic.status==='ok'?semantic.value:[],keyword.status==='ok'?keyword.value:[],RERANK_LIMIT)
   let pool=baseline
   const graphOnly=new Set<string>()
