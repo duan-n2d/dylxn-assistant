@@ -1,6 +1,6 @@
 /** Per-request diagnostics: fixed stage names, durations and status only. */
 type Stage = 'snapshot'|'faq'|'semantic'|'keyword'|'graph'|'rerank'|'generation'|'web'|'web_rank'|'web_answer'|'web_save'
-type Failure = 'error'|'timeout'
+type Failure = 'error'|'timeout'|'budget'
 export type Attempt<T> = {status:'ok';value:T}|{status:Failure}
 type Phase = {ms:number;status:'ok'|Failure}
 
@@ -8,15 +8,29 @@ export class AskTrace {
   readonly id=crypto.randomUUID()
   private readonly start=performance.now()
   readonly stages:Partial<Record<Stage,Phase>>={}
+  private readonly budgetMs:number
+  constructor(budgetMs=42000) {this.budgetMs=budgetMs}
 
-  async run<T>(name:Stage,ms:number,fn:()=>Promise<T>):Promise<Attempt<T>> {
+  remainingMs() { return Math.max(0,Math.floor(this.budgetMs-(performance.now()-this.start))) }
+
+  async run<T>(name:Stage,ms:number,fn:(signal:AbortSignal)=>Promise<T>, minUsefulMs=1):Promise<Attempt<T>> {
+    const remaining=this.remainingMs()
+    if(remaining<minUsefulMs){
+      this.stages[name]={ms:0,status:'budget'}
+      return {status:'budget'}
+    }
+    const cap=Math.min(ms,remaining)
+    const reason=cap<ms?'budget':'timeout'
     const start=performance.now()
+    const controller=new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const operation=Promise.resolve().then(fn).then(
+    const operation=Promise.resolve().then(()=>fn(controller.signal)).then(
       (value):Attempt<T>=>({status:'ok',value}),
       ():Attempt<T>=>({status:'error'}),
     )
-    const timeout=new Promise<Attempt<T>>(resolve=>{timer=setTimeout(()=>resolve({status:'timeout'}),ms)})
+    const timeout=new Promise<Attempt<T>>(resolve=>{
+      timer=setTimeout(()=>{resolve({status:reason});controller.abort()},cap)
+    })
     const result=await Promise.race([operation,timeout])
     if(timer!==undefined)clearTimeout(timer)
     this.stages[name]={ms:Math.round(performance.now()-start),status:result.status}

@@ -94,10 +94,10 @@ async function boundedHtml(response:Response, cap:number) {
   }
 }
 
-export async function readPublicDoc(url:string, q:string):Promise<Evidence|null> {
+export async function readPublicDoc(url:string, q:string, signal?:AbortSignal):Promise<Evidence|null> {
   // No redirects, authorization, cookies, user query or request fields forwarded.
   if(!allowed.has(url))return null
-  const response=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(4200)})
+  const response=await fetch(url,{redirect:'manual',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(4200)]):AbortSignal.timeout(4200)})
   if(!response.ok||!/^text\/html\b/i.test(response.headers.get('content-type')??''))return null
   const html=await boundedHtml(response,1_500_000)
   if(!html)return null
@@ -142,7 +142,7 @@ export async function readPublicDoc(url:string, q:string):Promise<Evidence|null>
   return {url,title:title.slice(0,180),heading:hit.heading.slice(0,180),content:hit.content,fetched_at:Math.floor(Date.now()/1000)}
 }
 
-export async function retrieveWeb(db:D1Database,q:string):Promise<{candidates:WebCandidate[];state:string}> {
+export async function retrieveWeb(db:D1Database,q:string,signal?:AbortSignal):Promise<{candidates:WebCandidate[];state:string}> {
   const urls=discoverDocs(q)
   if(!urls.length)return {candidates:[],state:'no_match'}
   const cutoff=Math.floor(Date.now()/1000)-week
@@ -156,7 +156,7 @@ export async function retrieveWeb(db:D1Database,q:string):Promise<{candidates:We
     :matches(terms,x.content)>=Math.max(1,Math.ceil(terms.length*0.55))).map(x=>[x.url,x]))
   const found=await Promise.allSettled(urls.map(async url=>{
     const cached=saved.get(url)
-    const evidence=cached??await readPublicDoc(url,q)
+    const evidence=cached??await readPublicDoc(url,q,signal)
     if(!evidence)return null
     return {chunk_id:url,source:url,title:evidence.title,heading:evidence.heading,content:evidence.content,
       score:0,keyword:null,semantic:null,evidence,cached:!!cached} satisfies WebCandidate

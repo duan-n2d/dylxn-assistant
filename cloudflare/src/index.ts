@@ -70,7 +70,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'web-evidence-v15' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'bounded-ask-v16' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -248,12 +248,12 @@ app.post('/ask', async (c) => {
   const {context,sources,usedChunkIds}=buildGroundedContext(chunks,Number(c.env.CONTEXT_MAX_CHARS)||12000)
   graph.retained=usedChunkIds.filter(x=>graphOnly.has(x)).length
   if(graph.added&&!graph.retained)graph.state='not_retained'
-  const generate=(evidence:string,maxTokens:number,webFallback=false)=>{
+  const generate=(evidence:string,maxTokens:number,webFallback=false,signal?:AbortSignal)=>{
     const messages=[
       {role:'system' as const,content:SYSTEM_PROMPT},
       {role:'user' as const,content:userPrompt(question,evidence)},
     ]
-    return profile?callExternal(profile,messages):c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:maxTokens,...(webFallback?{temperature:0,chat_template_kwargs:{enable_thinking:false}}:{})})
+    return profile?callExternal(profile,messages,512,signal):c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:maxTokens,...(webFallback?{temperature:0,chat_template_kwargs:{enable_thinking:false}}:{})})
   }
 
   // Only a healthy miss can trigger public documentation lookup.
@@ -261,15 +261,15 @@ app.post('/ask', async (c) => {
   const missing=async(reason:'no_relevant'|'insufficient')=>{
     const base={answer:'Tài liệu hiện tại không đủ thông tin để trả lời.',grounded:false,reason,sources:[]}
     if(c.env.WEB_DOCS!=='1'||!c.env.RERANK_MODEL||degraded)return output(base,200,reason)
-    const attempt=await trace.run('web',5800,()=>retrieveWeb(c.env.DB,question))
     const noAnswer=(state:string,check?:string)=>output({...base,check,web:{state}},200,reason)
-    if(attempt.status!=='ok')return noAnswer('unavailable')
+    const attempt=await trace.run('web',5800,signal=>retrieveWeb(c.env.DB,question,signal),5500)
+    if(attempt.status!=='ok')return noAnswer(attempt.status==='budget'?'budget':'unavailable')
     const {candidates,state}=attempt.value
     if(!candidates.length)return noAnswer(state)
     const ranks=await trace.run('web_rank',5500,()=>c.env.AI.run(c.env.RERANK_MODEL!,{
       query:webRankingQuery(question),contexts:candidates.map(x=>({text:x.title+'\n'+x.content})),
     }))
-    if(ranks.status!=='ok')return noAnswer('unavailable')
+    if(ranks.status!=='ok')return noAnswer(ranks.status==='budget'?'budget':'unavailable')
     const selection=rankWeb(candidates,ranks.value)
     const web=buildGroundedContext(selection,5000)
     if(!web.sources.length)return noAnswer('no_match')
@@ -280,16 +280,16 @@ app.post('/ask', async (c) => {
         grounded:false,reason:'web_reference',check,sources:web.sources.slice(0,1),web:{state:'reference',contract:contract?'evidence':'legacy'}},200,'web_reference')
     }
     const packet=contract?evidencePacket(question,web.sources.map(({title,heading,source},i)=>({id:i+1,title,heading,source,body:web.bodies[i]}))):null
-    const answer=await trace.run('web_answer',profile?30000:32000,()=>{
-      if(!packet)return generate(web.context,1400,true)
+    const answer=await trace.run('web_answer',profile?30000:32000,signal=>{
+      if(!packet)return generate(web.context,1400,true,signal)
       const messages=[
         {role:'system' as const,content:EVIDENCE_SYSTEM},
         {role:'user' as const,content:packet.prompt},
       ]
-      return profile?callExternal(profile,messages,1200):c.env.AI.run(c.env.LLM_MODEL,{
+      return profile?callExternal(profile,messages,1200,signal):c.env.AI.run(c.env.LLM_MODEL,{
         messages,max_tokens:1100,temperature:0,chat_template_kwargs:{enable_thinking:false},
       })
-    })
+    },4500)
     if(answer.status!=='ok')return reference(answer.status)
     const result=packet?validateEvidenceAnswer(answer.value,packet.passages):readAnswer(answer.value,web.sources.length)
     if(result.status==='insufficient')return noAnswer('insufficient')
@@ -300,7 +300,7 @@ app.post('/ask', async (c) => {
     }
     const ids=new Set(rendered.sourceIds.map(i=>web.usedChunkIds[i-1]))
     const cited=selection.filter(x=>ids.has(x.chunk_id))
-    const write=await trace.run('web_save',1300,()=>saveWebEvidence(c.env.DB,cited))
+    const write=await trace.run('web_save',1300,()=>saveWebEvidence(c.env.DB,cited),300)
     return output({answer:rendered.answer,grounded:true,reason:'web_grounded',sources:rendered.sources,
       web:{state:'answered',contract:contract?'evidence':'legacy',reused:cited.filter(x=>x.cached).length,saved:write.status==='ok'?write.value:0,
         saveStatus:write.status}},200,'web_grounded')
@@ -310,9 +310,9 @@ app.post('/ask', async (c) => {
     return missing('no_relevant')
   }
 
-  const inference=await trace.run('generation',profile?46000:38000,()=>generate(context,context.length>650?1200:768))
+  const inference=await trace.run('generation',profile?46000:38000,signal=>generate(context,context.length>650?1200:768,false,signal),3500)
   if(inference.status!=='ok')return unavailable(
-    inference.status==='timeout'?'generation_timeout':'generation_unavailable',
+    inference.status==='timeout'||inference.status==='budget'?'generation_timeout':'generation_unavailable',
     profile?'Model bên ngoài chưa trả lời. Kiểm tra cấu hình hoặc thử lại.':'Model trả lời tạm thời không phản hồi. Bạn thử lại sau nhé.',
     profile?502:503,
   )

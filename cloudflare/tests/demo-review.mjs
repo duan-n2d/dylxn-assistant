@@ -498,3 +498,18 @@ test('ask returns server-selected evidence; claiming an unsent ID does not produ
   assert.equal(rejected.grounded,false)
   assert.equal(db.prepare('SELECT content FROM web_evidence').get().content,evidence)
 })
+
+test('whole-request budget caps two consecutive hung stages and skips work when too little remains',async()=>{
+  const {AskTrace}=await import('../src/telemetry.ts')
+  const trace=new AskTrace(90)
+  let signal
+  const hung=s=>{signal=s;return new Promise(()=>{})}
+  assert.equal((await trace.run('snapshot',20,hung)).status,'timeout')
+  assert.equal(signal.aborted,true)
+  let started=false
+  assert.equal((await trace.run('generation',900,()=>{started=true;return Promise.resolve(1)},80)).status,'budget')
+  assert.equal(started,false)
+  assert.equal((await trace.run('web_answer',900,hung)).status,'budget')
+  assert.equal(signal.aborted,true)
+  assert.equal(trace.stages.web_answer.status,'budget')
+})

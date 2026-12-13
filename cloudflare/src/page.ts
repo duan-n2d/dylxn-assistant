@@ -216,6 +216,7 @@ $("question").onsubmit=async e=>{
     if(d.reason==="web_grounded")$("by").textContent=d.web?.reused?"Dùng lại nguồn web đã lưu.":"Trả lời từ tài liệu chính thức ngoài kho.";
     else if(d.reason==="web_reference")$("by").textContent="Nguồn tham khảo, chưa ghi vào kho.";
     else if(d.web?.state==="no_match"||d.web?.state==="insufficient")$("by").textContent="Chưa tìm được nguồn chính thức đủ rõ. Thử ghi thêm tên công nghệ hoặc thuật ngữ đầy đủ.";
+    else if(d.web?.state==="budget")$("by").textContent="Đã hết thời gian cho lượt hỏi này trước khi tra xong nguồn web.";
     else if(d.web?.state)$("by").textContent="Chưa xác minh được câu trả lời từ nguồn web.";
     if(d.retrieval==="degraded")$("by").textContent+=" Đang dùng kết quả tìm kiếm dự phòng.";
     if(d.graph?.retained)$("by").textContent+=" GraphRAG đã bổ sung "+d.graph.retained+" đoạn nguồn.";
