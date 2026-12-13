@@ -27,11 +27,19 @@ input[type=checkbox]{display:inline;width:auto;margin:0 .35rem .9rem 0}button.pr
 <label for="fallbackModel">Model API dự phòng khi không đủ nguồn</label><select id="fallbackModel"></select>
 <p class="muted" id="fallbackInfo">Tắt: không gọi API dự phòng.</p>
 <details id="setup"><summary>Thêm model bằng API key</summary>
-<p class="muted">Đặt tên để dễ chọn. Key chỉ giữ trong tab này và gửi đến nhà cung cấp bạn chọn khi hỏi. Hồ sơ dùng lâu dài có thể đặt trong Worker Secret.</p>
+<p class="muted">Chọn model có sẵn hoặc tự nhập. Key chỉ giữ trong tab này và dùng khi bạn hỏi. Cả hai model có thể dùng chung một key OpenRouter.</p>
 <form id="profile">
+<label>Model có sẵn<select id="modelPreset">
+<option value="custom">Tự nhập model</option>
+<option value="both">Thêm cả hai model OpenRouter</option>
+<option value="muse">OpenRouter · Muse Ember 1.1 (free)</option>
+<option value="router">OpenRouter · Free Router</option>
+</select></label>
+<div id="customFields">
 <label>Tên hiển thị<input id="alias" maxlength="60" required placeholder="Ví dụ: Gemini cá nhân"></label>
 <label>Nhà cung cấp<select id="provider"><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option></select></label>
 <label>Model ID<input id="modelName" maxlength="160" required placeholder="Model ID từ nhà cung cấp"></label>
+</div>
 <label>API key nhà cung cấp<input id="key" type="password" required maxlength="512" autocomplete="off"></label>
 <button type="submit">Thêm và chọn làm model dự phòng</button>
 </form></details>
@@ -55,6 +63,21 @@ input[type=checkbox]{display:inline;width:auto;margin:0 .35rem .9rem 0}button.pr
 const $=id=>document.getElementById(id);
 const state={saved:[],custom:new Map(),serial:0,invite:null,pairUrl:null,pairUntil:0,pairTimer:null};
 const providerName=p=>({cloudflare:"Cloudflare",gemini:"Google Gemini",openrouter:"OpenRouter"}[p]||p);
+const presets=new Map([
+  ["muse",{id:"local-preset-muse",name:"OpenRouter · Muse Ember 1.1 (free)",model:"meta/muse-ember-1.1:free"}],
+  ["router",{id:"local-preset-router",name:"OpenRouter · Free Router",model:"openrouter/free"}]
+]);
+function showCustomFields(){
+  const manual=$("modelPreset").value==="custom";
+  $("customFields").hidden=!manual;
+  for(const id of ["alias","provider","modelName"])$(id).disabled=!manual;
+}
+function availableName(base,id){
+  const names=new Set([...state.saved,...state.custom.values()].filter(p=>p.id!==id).map(p=>p.name.toLocaleLowerCase()));
+  let name=base,n=1;
+  while(names.has(name.toLocaleLowerCase()))name=base+" ("+(++n)+")";
+  return name;
+}
 function fallbackFailure(f){
   const prefix=" API dự phòng ("+providerName(f.provider)+"): ";
   if(f.state==="provider_http"){
@@ -76,7 +99,7 @@ function updateInfo(){
   $("modelInfo").textContent=!p?"":p.provider==="cloudflare"
     ?"Model có sẵn, không cần API key."
     :providerName(p.provider)+" · "+p.model+". Nhà cung cấp nhận câu hỏi và đoạn nguồn liên quan; có thể tính phí theo key.";
-  $("fallbackInfo").textContent=!f?"Tắt: không gọi API dự phòng.":providerName(f.provider)+
+  $("fallbackInfo").textContent=!f?"Tắt: không gọi API dự phòng.":f.model+". "+providerName(f.provider)+
     (f.provider==="openrouter"?" có thể tìm web qua Exa.":" trả lời theo kiến thức model, không bật tìm web.")+
     " Chỉ gửi câu hỏi, không gửi tài liệu Dylxn. Có thể phát sinh phí.";
 }
@@ -207,16 +230,26 @@ function renderSources(list){
 }
 $("model").onchange=updateInfo;
 $("fallbackModel").onchange=updateInfo;
+$("modelPreset").onchange=showCustomFields;
 $("profile").onsubmit=e=>{
   e.preventDefault();
+  const preset=$("modelPreset").value;
   const name=$("alias").value.trim(), model=$("modelName").value.trim(),key=$("key").value.trim();
-  if(!name||!/^[a-zA-Z0-9_.:/-]{1,160}$/.test(model)||key.length<8){$("key").setCustomValidity("Kiểm tra tên, model ID và API key.");$("key").reportValidity();$("key").setCustomValidity("");return}
-  if([...state.saved,...state.custom.values()].some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase())){
-    $("alias").setCustomValidity("Tên này đã có. Chọn tên khác.");$("alias").reportValidity();$("alias").setCustomValidity("");return;
+  if(!/^[!-~]{8,512}$/.test(key)||(preset==="custom"&&(!name||!/^[a-zA-Z0-9_.:/-]{1,160}$/.test(model)))){$("key").setCustomValidity("Kiểm tra tên, model ID và API key.");$("key").reportValidity();$("key").setCustomValidity("");return}
+  let added;
+  if(preset==="custom"){
+    if([...state.saved,...state.custom.values()].some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase())){
+      $("alias").setCustomValidity("Tên này đã có. Chọn tên khác.");$("alias").reportValidity();$("alias").setCustomValidity("");return;
+    }
+    added="local-"+(++state.serial);
+    state.custom.set(added,{id:added,name,model,key,provider:$("provider").value});
+  }else{
+    const chosen=preset==="both"?[...presets.values()]:[presets.get(preset)].filter(Boolean);
+    if(!chosen.length)return;
+    for(const p of chosen)state.custom.set(p.id,{...p,name:availableName(p.name,p.id),key,provider:"openrouter"});
+    added=chosen[0].id;
   }
-  const id="local-"+(++state.serial);
-  state.custom.set(id,{id,name,model,key,provider:$("provider").value});
-  $("profile").reset();$("setup").open=false;renderModels($("model").value,id);
+  $("profile").reset();showCustomFields();$("setup").open=false;renderModels($("model").value,added);
 };
 $("remove").onclick=()=>{state.custom.delete($("remove").dataset.profile);renderModels($("model").value)};
 $("out").onclick=async()=>{state.custom.clear();clearPair();try{await api("/logout",{});location.reload()}catch{location.reload()}};
