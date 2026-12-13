@@ -1,6 +1,6 @@
 # Dylxn demo release controls
 
-The demo Worker is a separate target; these commands must not be used to deploy
+The demo Worker, `assistant` at `https://assistant.dylxn-app.workers.dev`, is a separate target; these commands must not be used to deploy
 the original Worker or Learning OS. The old Cloudflare workflow is now a manual
 **plan only**. Code publishing and knowledge activation are independent.
 
@@ -19,6 +19,19 @@ The dry run uses a checked-in configuration with placeholder Cloudflare IDs and
 a temporary home directory in a cleared environment. It only bundles code.
 Tests and evaluations are passed the absolute bundle path. See the separately
 labeled live QA checklist for checks that require a real demo.
+
+## Keep Cloudflare Git builds out of this release path
+
+GitHub Actions is the PR test gate. In the Git-connected legacy Worker’s
+Cloudflare **Settings → Build**, turn off automatic preview and production
+branch builds so neither the PR nor a merge can bypass the manual demo gate.
+This is a dashboard setting, not something merging this file applies.
+Check the Worker name before editing; do not change the isolated demo or
+Learning OS settings.
+
+If isolated previews are introduced later, point their build root at
+`cloudflare/` and configure their own `previews` bindings and secrets, never
+production D1 or Vectorize.
 
 ## Manually deploy code only
 
