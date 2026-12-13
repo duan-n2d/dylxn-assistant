@@ -606,3 +606,23 @@ test('native JSON schema limits outputs to the same evidence contract as the val
   assert.deepEqual(schema.properties.status.enum,['supported','insufficient'])
   assert.deepEqual(schema.properties.claims.items.required,['text','evidenceIds'])
 })
+
+test('curated fast mode alters only the built-in model when gated and requested',async()=>{
+  const {req,env,db}=fixture()
+  env.CURATED_FAST_MODE='trial';env.LLM_MODEL='@cf/google/gemma-4-26b-a4b-it'
+  db.prepare('INSERT INTO chunks_fts(chunk_id,source,title,heading,content) VALUES (?,?,?,?,?)').run('base','k.md','Warehouse','Keys','Warehouse uses lookup surrogate keys.')
+  let options
+  env.AI.run=async(model,input)=>{
+    if(model==='emb')return {data:[[1]]}
+    options=input
+    return {response:'SUPPORTED\nKho dữ liệu dùng khóa thay thế. [Source 1]'}
+  }
+  const ask=(fastCurated)=>req('/ask',{question:'Warehouse surrogate keys',fastCurated},{Authorization:'Bearer test-fallback-key'}).then(r=>r.json())
+  assert.equal((await ask(false)).curatedMode,'standard')
+  assert.equal(options.chat_template_kwargs,undefined)
+  assert.equal((await ask(true)).curatedMode,'fast')
+  assert.equal(options.chat_template_kwargs.enable_thinking,false)
+  env.CURATED_FAST_MODE='off'
+  assert.equal((await ask(true)).curatedMode,'standard')
+  assert.equal(options.chat_template_kwargs,undefined)
+})

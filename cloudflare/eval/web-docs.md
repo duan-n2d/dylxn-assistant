@@ -95,3 +95,9 @@ model on the web branch, with the same local validator and semantic gate.
 On demo the TaskFlow false premise was corrected to Airflow 2.0, and Kafka,
 SQL Server and Deferrable Operators remained grounded. Four calls were
 2.11–3.40 s end-to-end; not evidence of a percentile or a speedup.
+
+Round 7: an opt-in comparison turned off thinking for curated Gemma only.
+SCD fast answered with correct source in 4.37 s; the standard result was not
+captured rather than claiming a win. OLTP fast lost citation (1.86 s vs
+standard 5.10 s supported), and Hybrid fast refused (1.43 s vs standard
+15.19 s answering from a secondary chapter). Do not promote the fast mode.

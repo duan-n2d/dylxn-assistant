@@ -38,7 +38,8 @@
     "WEB_DOCS": "1",
     "WEB_EVIDENCE_CONTRACT": "1",
     "WEB_VERIFY_CLAIMS": "1",
-    "WEB_NATIVE_JSON": "1"
+    "WEB_NATIVE_JSON": "1",
+    "CURATED_FAST_MODE": "trial"
   },
   "observability": {
     "enabled": true

@@ -29,6 +29,7 @@ interface Env {
   WEB_EVIDENCE_CONTRACT?: string
   WEB_VERIFY_CLAIMS?: string
   WEB_NATIVE_JSON?: string
+  CURATED_FAST_MODE?: string
   LLM_MODEL: string
   RETRIEVAL_LIMIT: string
   CONTEXT_MAX_CHARS: string
@@ -73,7 +74,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'native-evidence-json-v20' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-latency-trial-v21' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -169,7 +170,7 @@ async function keywordCandidates(env: Env, question: string, limit: number, acti
 }
 
 app.post('/ask', async (c) => {
-  const body = await c.req.json<{ question?: unknown; modelId?: unknown; custom?: unknown; graph?: unknown }>().catch(() => ({ question: undefined, modelId: undefined, custom: undefined, graph: undefined }))
+  const body = await c.req.json<{ question?: unknown; modelId?: unknown; custom?: unknown; graph?: unknown; fastCurated?: unknown }>().catch(() => ({ question: undefined, modelId: undefined, custom: undefined, graph: undefined, fastCurated: undefined }))
   const question = typeof body.question === 'string' ? body.question.trim() : ''
   if (!question || question.length > 2000) return c.json({ detail: 'question is required (max 2000 chars)' }, 422)
 
@@ -184,11 +185,12 @@ app.post('/ask', async (c) => {
   const graph={state:body.graph===true?'not_applicable':'off',added:0,retained:0}
   const provider=profile?.provider??'cloudflare'
   const model=profile?.model??c.env.LLM_MODEL
+  const fastCurated=!profile&&model==='@cf/google/gemma-4-26b-a4b-it'&&(c.env.CURATED_FAST_MODE==='on'||c.env.CURATED_FAST_MODE==='trial'&&body.fastCurated===true)
   const output=(body:Record<string,unknown>,status:200|502|503,outcome:string)=>{
     c.header('X-Request-ID',trace.id)
     c.header('Server-Timing',trace.finish(outcome,status,active?.id??null,
       typeof body.provider==='string'?body.provider:provider,Array.isArray(body.sources)?body.sources.length:0,c.env.ASK_TELEMETRY==='1'))
-    return c.json({provider,model,knowledgeRelease:active?.id,retrieval:degraded?'degraded':'complete',graph,...body},status)
+    return c.json({provider,model,knowledgeRelease:active?.id,retrieval:degraded?'degraded':'complete',curatedMode:fastCurated?'fast':'standard',graph,...body},status)
   }
   const unavailable=(reason:string,detail:string,status:502|503=503)=>output({
     detail,reason,grounded:false,sources:[],
@@ -256,7 +258,7 @@ app.post('/ask', async (c) => {
       {role:'system' as const,content:SYSTEM_PROMPT},
       {role:'user' as const,content:userPrompt(question,evidence)},
     ]
-    return profile?callExternal(profile,messages,512,signal):c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:maxTokens,...(webFallback?{temperature:0,chat_template_kwargs:{enable_thinking:false}}:{})})
+    return profile?callExternal(profile,messages,512,signal):c.env.AI.run(c.env.LLM_MODEL,{messages,max_tokens:maxTokens,...(webFallback?{temperature:0,chat_template_kwargs:{enable_thinking:false}}:fastCurated?{chat_template_kwargs:{enable_thinking:false}}:{})})
   }
 
   // Only a healthy miss can trigger public documentation lookup.
