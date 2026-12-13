@@ -15,6 +15,24 @@ export const EVIDENCE_SYSTEM = 'Answer the question in the language asked, relyi
   'Use only IDs that occur in the provided passages, and split unrelated facts into separate claims. '+
   'Do not put citation labels, markdown, source URLs or quotes inside the claim text.'
 
+// API-native decoding is deployment-gated; the same strict parser validates
+// every response, including models that only receive the textual contract.
+export const evidenceResponseFormat={
+  type:'json_schema',
+  json_schema:{
+    type:'object',additionalProperties:false,required:['status','claims'],
+    properties:{
+      status:{type:'string',enum:['supported','insufficient']},
+      claims:{type:'array',maxItems:4,items:{
+        type:'object',additionalProperties:false,required:['text','evidenceIds'],
+        properties:{
+          text:{type:'string'},
+          evidenceIds:{type:'array',minItems:1,maxItems:2,items:{type:'string'}},
+        },
+      }},
+    },
+  },
+}
 const sentenceSegmenter=new Intl.Segmenter('en',{granularity:'sentence'})
 export function evidencePacket(question:string,sources:PromptSource[]) {
   const passages:Passage[]=[]

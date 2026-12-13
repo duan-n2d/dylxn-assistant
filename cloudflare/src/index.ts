@@ -5,7 +5,7 @@ import { normalizeStudyQuestion, verifiedDefinition } from './faq'
 import { studySearchQuery } from './search-query'
 import { citationNumbers, citeVerbatim, readAnswer } from './answer'
 import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
-import { EVIDENCE_SYSTEM, evidencePacket, renderEvidenceAnswer, validateEvidenceAnswer } from './evidence-answer'
+import { EVIDENCE_SYSTEM, evidencePacket, evidenceResponseFormat, renderEvidenceAnswer, validateEvidenceAnswer } from './evidence-answer'
 import { VERIFIER, SUPPORT_THRESHOLD, verificationInput, scoresFor } from './claim-verifier'
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
@@ -28,6 +28,7 @@ interface Env {
   WEB_DOCS?: string
   WEB_EVIDENCE_CONTRACT?: string
   WEB_VERIFY_CLAIMS?: string
+  WEB_NATIVE_JSON?: string
   LLM_MODEL: string
   RETRIEVAL_LIMIT: string
   CONTEXT_MAX_CHARS: string
@@ -72,7 +73,7 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'neutral-release-lookup-v19' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'native-evidence-json-v20' }))
 
 app.post('/session', async (c) => {
   if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
@@ -290,6 +291,7 @@ app.post('/ask', async (c) => {
       ]
       return profile?callExternal(profile,messages,1200,signal):c.env.AI.run(c.env.LLM_MODEL,{
         messages,max_tokens:1100,temperature:0,chat_template_kwargs:{enable_thinking:false},
+        ...(c.env.WEB_NATIVE_JSON==='1'&&c.env.LLM_MODEL==='@cf/google/gemma-4-26b-a4b-it'?{response_format:evidenceResponseFormat}:{}),
       })
     },4500)
     if(answer.status!=='ok')return reference(answer.status)

@@ -89,3 +89,9 @@ unchanged for generation. The TaskFlow false-premise case now surfaced its
 official tutorial but one generation failed the response-format check; the
 reference-only outcome persisted without a write. Ambiguous terms and the
 unavailable exact date were still not guessed.
+
+Round 6: API-native JSON is enabled only for the demonstrated Cloudflare Gemma
+model on the web branch, with the same local validator and semantic gate.
+On demo the TaskFlow false premise was corrected to Airflow 2.0, and Kafka,
+SQL Server and Deferrable Operators remained grounded. Four calls were
+2.11–3.40 s end-to-end; not evidence of a percentile or a speedup.

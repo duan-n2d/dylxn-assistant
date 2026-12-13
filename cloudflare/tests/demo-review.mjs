@@ -542,7 +542,7 @@ test('semantic benchmark balances calibration and holdout positives and near-mis
 test('web answer judge is batched, gates output on every claim, and fails closed when unavailable',async()=>{
   const {req,env,db}=fixture()
   db.exec(readFileSync(new URL('../migrations/0006_web_evidence.sql',import.meta.url),'utf8'))
-  env.WEB_DOCS='1';env.WEB_EVIDENCE_CONTRACT='1';env.WEB_VERIFY_CLAIMS='1';env.RERANK_MODEL='rank'
+  env.WEB_DOCS='1';env.WEB_EVIDENCE_CONTRACT='1';env.WEB_VERIFY_CLAIMS='1';env.RERANK_MODEL='rank';env.WEB_NATIVE_JSON='1';env.LLM_MODEL='@cf/google/gemma-4-26b-a4b-it'
   const url='https://kafka.apache.org/intro/'
   const body='Producers publish events to topics. Consumers read them. Topics are partitioned across brokers.'
   db.prepare('INSERT INTO web_evidence VALUES (?,?,?,?,?)').run(url,'Kafka','Main Concepts and Terminology',body,Math.floor(Date.now()/1000))
@@ -556,6 +556,7 @@ test('web answer judge is batched, gates output on every claim, and fails closed
       if(score<0)throw new Error('offline')
       return {answers:{c1:{type:'noul',noul:0.92},c2:{type:'noul',noul:score}}}
     }
+    assert.equal(input.response_format?.type,'json_schema')
     return {response:{status:'supported',claims:[
       {text:'Producer ghi vào topic.',evidenceIds:['S1.1']},
       {text:'Consumer đọc sự kiện.',evidenceIds:['S1.2']},
@@ -595,4 +596,13 @@ test('release lookup strips guessed versions from ranking but keeps the subject 
   assert.deepEqual(discoverDocs('TaskFlow có tốt không?'),[])
   const original='TaskFlow API hỗ trợ truyền dữ liệu như thế nào?'
   assert.equal(webRankingQuery(original),original)
+})
+
+test('native JSON schema limits outputs to the same evidence contract as the validator',async()=>{
+  const {evidenceResponseFormat}=await import('../src/evidence-answer.ts')
+  const schema=evidenceResponseFormat.json_schema
+  assert.equal(evidenceResponseFormat.type,'json_schema')
+  assert.equal(schema.additionalProperties,false)
+  assert.deepEqual(schema.properties.status.enum,['supported','insufficient'])
+  assert.deepEqual(schema.properties.claims.items.required,['text','evidenceIds'])
 })
