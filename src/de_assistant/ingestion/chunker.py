@@ -83,6 +83,7 @@ def chunk_documents(
     # A file can repeat a heading (e.g. several "Grain" subsections). Without a
     # suffix those sections share a chunk id and overwrite each other in Qdrant.
     seen_sections: dict[tuple[str, str], int] = {}
+    used_sections: set[tuple[str, str]] = set()
 
     for document in documents:
         pieces = _split_text(
@@ -91,11 +92,16 @@ def chunk_documents(
             overlap_chars=overlap_chars,
         )
 
-        section = document.heading or "root"
-        occurrence = seen_sections.get((document.source, section), 0) + 1
-        seen_sections[(document.source, section)] = occurrence
+        name = section = document.heading or "root"
+        occurrence = seen_sections.get((document.source, name), 0) + 1
         if occurrence > 1:
-            section = f"{section}#{occurrence}"
+            section = f"{name}#{occurrence}"
+        # A real heading can already be called "Grain#2".
+        while (document.source, section) in used_sections:
+            occurrence += 1
+            section = f"{name}#{occurrence}"
+        seen_sections[(document.source, name)] = occurrence
+        used_sections.add((document.source, section))
 
         for index, content in enumerate(pieces):
             chunk_id = f"{document.source}:{section}:{index}"

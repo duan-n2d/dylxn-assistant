@@ -2,10 +2,10 @@
 
 [![ci](https://github.com/duan-n2d/dylxn-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/duan-n2d/dylxn-assistant/actions/workflows/ci.yml)
 
-A local-first RAG assistant over a Markdown knowledge base on data engineering and AI engineering:
-multilingual E5 embeddings in Qdrant, BM25 in SQLite FTS5, Reciprocal Rank Fusion, FastAPI, and a
-pluggable LLM (Ollama or a mock). By default nothing leaves the laptop and nothing needs an API key;
-it can also run on Cloudflare (see Run modes).
+A local-first RAG assistant over a knowledge base on data engineering and AI engineering, written in
+Markdown and optionally YAML or CSV: multilingual E5 embeddings in Qdrant, BM25 in SQLite FTS5,
+Reciprocal Rank Fusion, FastAPI, and a pluggable LLM (Ollama or a mock). By default nothing leaves the
+laptop and nothing needs an API key; it can also run on Cloudflare (see Run modes).
 
 ## Problem
 
@@ -48,7 +48,7 @@ them:
 
 ```mermaid
 flowchart LR
-    MD[("knowledge/*.md<br/>source of truth")] --> P[Parser<br/>section per heading]
+    MD[("knowledge/<br/>.md .yaml .csv")] --> P[Parser<br/>section per heading,<br/>YAML entry or CSV rows]
     P --> C[Chunker<br/>≤1,800 chars]
     C --> E[E5 multilingual-small<br/>384-dim]
     E --> Q[("Qdrant<br/>local, cosine")]
@@ -110,8 +110,8 @@ the `CLOUDFLARE_API_TOKEN` secret exists. Setup and details: [cloudflare/README.
 
 ## Design decisions
 
-- **Markdown is the source of truth.** Both indexes are generated and git-ignored; `build_index.py`
-  rebuilds them deterministically from `knowledge/`.
+- **`knowledge/` is the source of truth.** Both indexes are generated and git-ignored. `build_index.py`
+  embeds only new and changed chunks and removes the ones whose text is gone.
 - **RRF instead of a weighted score sum.** Fusing by rank (`1 / (60 + rank)` per list) avoids
   calibrating cosine against BM25. Weights stay at the RRF defaults and were not tuned on the golden
   set, so the reported hybrid numbers are not fitted to it.
