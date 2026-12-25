@@ -438,3 +438,71 @@ def test_build_without_changes_does_not_load_torch(tmp_path: Path, build) -> Non
         "assert 'torch' not in sys.modules and 'sentence_transformers' not in sys.modules\n"
     )
     subprocess.run([sys.executable, "-c", code], cwd=tmp_path, check=True, timeout=120)
+
+def test_structured_edit_delete_and_hybrid_parity(tmp_path: Path, monkeypatch) -> None:
+    from de_assistant.retrieval import retriever
+
+    index = LocalIndex(tmp_path)
+    index.write("control.md", "# Control\n\nunchanged control")
+    index.write("facts.yaml", "metric: 17\n")
+    index.write("rows.csv", "name,count\nretainedrow,10\nremovedrow,20\n")
+    index.sync()
+    before = {row["chunk_id"]: row for row in keyword_store.read_chunks(index.db)}
+
+    index.write("facts.yaml", "metric: 23\n")
+    index.write("rows.csv", "name,count\nretainedrow,10\n")
+    embed = FakeEmbedder()
+    with monkeypatch.context() as patch:
+        patch.setattr(indexer, "index_chunks", fail)
+        with pytest.raises(RuntimeError, match="stopped here"):
+            index.sync(embed)
+    repair = FakeEmbedder()
+    index.sync(repair)
+    assert repair.calls == 0
+    expected = {
+        chunk.id: vector_store.chunk_payload(chunk)
+        for chunk in load_corpus(index.knowledge).chunks
+    }
+    with closing(get_client(index.qdrant)) as client:
+        vectors = {row["chunk_id"]: row for row in read_payloads(client).values()}
+        assert vectors == expected
+        assert {row["chunk_id"]: row for row in keyword_store.read_chunks(index.db)} == expected
+        yaml_id = next(key for key in expected if "facts.yaml" in key)
+        assert "17" in before[yaml_id]["content"]
+        assert "23" in expected[yaml_id]["content"]
+        assert all("removedrow" not in row["content"] for row in vectors.values())
+        monkeypatch.setattr(retriever, "get_client", lambda: client)
+        monkeypatch.setattr(retriever, "embed_query", embed.vector)
+        monkeypatch.setattr(
+            retriever, "keyword_search",
+            lambda query, limit: keyword_search(query, limit, index.db),
+        )
+        hybrid = retriever.Retriever(limit=10, backend="local", min_score=-1)
+        hits = hybrid.retrieve("metric 23 removedrow")
+        assert {hit.chunk_id for hit in hits} == set(expected)
+        for hit in hits:
+            payload = expected[hit.chunk_id]
+            assert (hit.content, hit.source, hit.title, hit.heading, hit.metadata) == (
+                payload["content"], payload["source"], payload["title"],
+                payload["heading"], payload["metadata"],
+            )
+    replay = FakeEmbedder()
+    index.sync(replay)
+    assert replay.calls == 0
+    assert {row["chunk_id"]: row for row in keyword_store.read_chunks(index.db)} == expected
+
+
+def test_cli_last_source_removed_keeps_old_index(tmp_path: Path, build, capsys) -> None:
+    knowledge = tmp_path / "knowledge"
+    knowledge.mkdir()
+    source = knowledge / "last.md"
+    source.write_text("# Last\n\nterminalmarker", encoding="utf-8")
+    assert build.main() == 0
+    before = keyword_store.read_chunks(keyword_store.DEFAULT_FTS_DB)
+    source.unlink()
+    assert build.main() == 1
+    assert "left unchanged" in capsys.readouterr().out
+    with closing(get_client()) as client:
+        assert list(read_payloads(client).values()) == before
+    assert keyword_search("terminalmarker")
+    assert keyword_store.read_chunks(keyword_store.DEFAULT_FTS_DB) == before
