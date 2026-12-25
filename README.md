@@ -110,8 +110,8 @@ the `CLOUDFLARE_API_TOKEN` secret exists. Setup and details: [cloudflare/README.
 
 ## Design decisions
 
-- **Markdown is the source of truth.** Both indexes are generated and git-ignored; `build_index.py`
-  rebuilds them deterministically from `knowledge/`.
+- **`knowledge/` is the source of truth.** Both indexes are generated and git-ignored. `build_index.py`
+  embeds only new and changed chunks and removes the ones whose text is gone.
 - **RRF instead of a weighted score sum.** Fusing by rank (`1 / (60 + rank)` per list) avoids
   calibrating cosine against BM25. Weights stay at the RRF defaults and were not tuned on the golden
   set, so the reported hybrid numbers are not fitted to it.

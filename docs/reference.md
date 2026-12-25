@@ -23,22 +23,43 @@ Change Data Capture is a technique for identifying and propagating changes from 
 The Markdown is the source of truth. The parser splits each file at every heading into a section,
 and the chunker splits long sections into pieces of at most 1,800 characters (200 characters of
 overlap for hard splits). Each chunk keeps `source`, `title`, `heading` and the frontmatter as
-metadata.
+metadata. `source` is the path from `knowledge/` with forward slashes, and the chunk id is built from
+it, the heading and the position, so ids are the same on Windows and Linux.
 
 ## Build the index
 
-After adding or editing knowledge files:
+After adding, editing or deleting knowledge files:
 
 ```bash
 uv run python scripts/build_index.py
 ```
 
-This writes two generated indexes, both rebuildable and git-ignored:
+This updates two generated indexes, both rebuildable and git-ignored:
 
 | Index | Path | Used for |
 |---|---|---|
 | Qdrant (local mode), 384-dim cosine | `data/qdrant/` | semantic search |
 | SQLite FTS5, `porter unicode61` tokenizer | `data/knowledge_fts.db` | keyword (BM25) search |
+
+The build is incremental. It compares the chunks with what Qdrant already holds, embeds the new and
+changed ones, and deletes the ones whose file or section is gone. A run with no changes does not load
+the embedding model. An interrupted run continues where it stopped. Everything is embedded again when
+the index was built with another embedding model or by a version that did not record the model.
+
+Stop the API first: the embedded Qdrant allows one process at a time, and the API reads the index when
+it starts.
+
+What the build does with files it cannot use as they are:
+
+| File | Result |
+|---|---|
+| Cannot be parsed, is not UTF-8, or is larger than 1 MB | Listed as `FAILED` with the reason; the other files are indexed; its last good version stays searchable; exit code 1 |
+| Same bytes as another file | Indexed once, under the first path in sorted order; the copy is listed |
+| No text | Listed as empty |
+| Hidden (`.obsidian/`, `.draft.md`) | Skipped |
+
+If `knowledge/` is missing or has nothing to index, the build stops with exit code 1 and leaves the
+index as it was.
 
 ## Retrieval modes
 

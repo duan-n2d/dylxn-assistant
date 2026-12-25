@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -7,40 +8,75 @@ from markdown_it import MarkdownIt
 from de_assistant.ingestion.models import Document
 
 
+def read_text(path: Path) -> str:
+    """
+    Read a knowledge file as UTF-8, with or without a byte order mark.
+
+    Line endings become "\n", so a Windows and a Linux checkout of the same file
+    give the same chunks.
+    """
+    raw = path.read_bytes()
+
+    if b"\x00" in raw:
+        raise ValueError("contains NUL bytes; save the file as UTF-8 text")
+
+    return raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _to_text(value: Any) -> str:
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+def _json_safe(metadata: dict[Any, Any]) -> dict[str, Any]:
+    """
+    Turn YAML dates into ISO strings; both indexes store metadata as JSON.
+    """
+    return json.loads(json.dumps(metadata, default=_to_text))
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     """
     Parse YAML frontmatter from a Markdown document.
+
+    The delimiters are whole `---` lines, so `title: A --- B` is not cut short. A
+    block that is not a mapping is ordinary text between two horizontal rules,
+    and it stays in the body.
     """
-    if not text.startswith("---"):
+    lines = text.split("\n")
+
+    if lines[0].rstrip() != "---":
         return {}, text
 
-    parts = text.split("---", 2)
+    end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() == "---"), None)
 
-    if len(parts) < 3:
+    if end is None:
         return {}, text
 
-    _, raw_frontmatter, body = parts
-
-    metadata = yaml.safe_load(raw_frontmatter) or {}
+    metadata = yaml.safe_load("\n".join(lines[1:end]))
 
     if not isinstance(metadata, dict):
-        metadata = {}
+        return {}, text
 
-    return metadata, body.lstrip()
+    return _json_safe(metadata), "\n".join(lines[end + 1 :]).lstrip()
 
 
-def parse_markdown(path: Path) -> list[Document]:
+def parse_markdown(path: Path, source: str | None = None) -> list[Document]:
     """
     Parse a Markdown file into heading-aware Documents.
-    """
-    text = path.read_text(encoding="utf-8")
 
-    metadata, body = parse_frontmatter(text)
+    `source` is the stable id of the file. The default is the path with forward
+    slashes, so chunk ids do not depend on the OS.
+    """
+    source = source or path.as_posix()
+
+    metadata, body = parse_frontmatter(read_text(path))
 
     md = MarkdownIt()
     tokens = md.parse(body)
 
     title = metadata.get("title")
+    if title is not None:
+        title = str(title)
 
     documents: list[Document] = []
 
@@ -69,7 +105,7 @@ def parse_markdown(path: Path) -> list[Document]:
 
         documents.append(
             Document(
-                source=str(path),
+                source=source,
                 title=title or current_heading or path.stem,
                 heading=current_heading,
                 content=content,

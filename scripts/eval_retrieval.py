@@ -48,9 +48,7 @@ def run(label: str) -> None:
     sys.path.insert(0, str(ROOT / "src"))
 
     from de_assistant.evaluation import evaluate, load_golden_set, validate_golden_set
-    from de_assistant.ingestion.chunker import chunk_documents
-    from de_assistant.ingestion.loader import load_markdown_files
-    from de_assistant.ingestion.parser import parse_markdown
+    from de_assistant.ingestion.corpus import load_corpus
     from de_assistant.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL, embed_query
     from de_assistant.retrieval.keyword_store import keyword_search
     from de_assistant.retrieval.retriever import Retriever
@@ -58,10 +56,7 @@ def run(label: str) -> None:
 
     questions = load_golden_set(GOLDEN)
 
-    documents = [
-        doc for path in load_markdown_files(ROOT / "knowledge") for doc in parse_markdown(path)
-    ]
-    chunks = chunk_documents(documents)
+    chunks = load_corpus(ROOT / "knowledge").chunks
     errors = validate_golden_set(questions, [(c.source, c.heading) for c in chunks])
     if errors:
         raise SystemExit("Golden set does not match the knowledge base:\n" + "\n".join(errors))
