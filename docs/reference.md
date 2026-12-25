@@ -139,6 +139,21 @@ curl -X POST http://localhost:8000/ask \
 With `LLM_PROVIDER=mock` (the default) the answer is a fixed mock string; the sources are real
 retrieval results.
 
+`/ask` responses:
+
+| Status | When |
+|---|---|
+| 200 | An answer. When retrieval returns no chunk at all, a fixed bilingual "nothing found" answer with empty `sources`, without calling the LLM |
+| 401 | `APP_TOKEN` is set and the request does not carry it |
+| 503 | The LLM provider or the index is unavailable. `detail` says what to check; the original error is only in the server log |
+
+A failed provider is never replaced by another one: the prompt contains your documents, so where it is
+sent is decided only by the settings.
+
+The "nothing found" answer covers an empty result only. Semantic search returns the nearest chunks for
+any question, so for an off-topic question the API still depends on the prompt rule that tells the LLM
+to say when the context is not enough.
+
 ## LLM providers
 
 ```env

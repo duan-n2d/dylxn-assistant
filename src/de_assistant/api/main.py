@@ -1,11 +1,15 @@
-from fastapi import Depends, FastAPI
+import logging
+
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from de_assistant.api.auth import require_token
 from de_assistant.config import settings
 from de_assistant.llm.factory import get_llm_client
-from de_assistant.rag import RAGService
+from de_assistant.rag import RAGService, ServiceUnavailableError
 from de_assistant.retrieval.retriever import Retriever
+
+logger = logging.getLogger(__name__)
 
 if settings.app_mode == "cloudflare":
     raise RuntimeError(
@@ -77,9 +81,13 @@ def health() -> dict[str, str]:
 
 @app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_token)])
 def ask(request: AskRequest) -> AskResponse:
-    response = rag.ask(
-        request.question,
-    )
+    try:
+        response = rag.ask(
+            request.question,
+        )
+    except ServiceUnavailableError as exc:
+        logger.exception("Could not answer a question")
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     sources = [
         SourceResponse(
