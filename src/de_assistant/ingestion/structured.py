@@ -288,16 +288,16 @@ def _read_table(text: str) -> Rows:
     if fitting:
         return tables[fitting[0]]
 
-    # Nothing splits every row. Report the delimiter that splits the header best; if
-    # none does, the file has one column and reads the same with any of them.
+    # Nothing splits every row. If a delimiter splits the header, a row is ragged: say
+    # which one. If none does, there is one column, and commas in it are plain text.
     def header_cells(delimiter: str) -> int:
         reader = csv.reader(io.StringIO(text), delimiter=delimiter)
         return len(next((cells for cells in reader if any(map(str.strip, cells))), []))
 
     best = max(DELIMITERS, key=header_cells)
-    if best in errors:
+    if best in errors and (header_cells(best) > 1 or not tables):
         raise errors[best]
-    return tables[best]
+    return tables[best] if best in tables else next(iter(tables.values()))
 
 
 def parse_csv(path: Path, source: str | None = None) -> list[Document]:

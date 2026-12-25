@@ -39,7 +39,9 @@ mappings:
   understands it too) to say which one it is. Each row becomes `column: value` lines without the blank
   cells, and rows are grouped to about 1,000 characters (heading `rows 2-9`, numbered as in a
   spreadsheet). A row with more or fewer cells than the header rejects the file, because its values
-  would end up under the wrong column.
+  would end up under the wrong column. When the header itself contains a second delimiter, for example
+  `Name;Value (kg, m)`, add the `sep=` line: a broken row could otherwise make the wrong one fit. A
+  single row longer than 1,800 characters is cut, and only its first part has all the column names.
 
 Do not put files with passwords or keys in `knowledge/`. The index is local, but retrieved text is part
 of the prompt, so a hosted `LLM_PROVIDER` receives it. `scripts/build_cloudflare_index.py` uploads
@@ -81,8 +83,8 @@ What the build does with files it cannot use as they are:
 A file that was indexed only through its identical copy has no last good version of its own: if it
 breaks in the same step in which the copy is deleted, its text leaves the index until it is fixed.
 
-If `knowledge/` is missing, cannot be read or has nothing to index, the build stops with exit code 1 and leaves the
-index as it was.
+If `knowledge/` is missing, cannot be read or has nothing to index, the build stops with exit code 1
+and leaves the index as it was.
 
 ## Retrieval modes
 

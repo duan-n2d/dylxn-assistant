@@ -250,6 +250,12 @@ def test_single_column_csv(tmp_path: Path) -> None:
     assert (document.content, document.heading) == ("term: HNSW", "row 2")
 
 
+def test_single_column_csv_keeps_commas_as_text(tmp_path: Path) -> None:
+    documents = parse(tmp_path, "a.csv", "note\nfirst, second\nthird\n")
+
+    assert [d.content for d in documents] == ["note: first, second\n\nnote: third"]
+
+
 def test_delimiter_has_to_fit_every_row(tmp_path: Path) -> None:
     """The commas give the header more cells, but only the semicolon fits the rows."""
     text = "Tên;Mô tả (ngắn, gọn, rõ)\nCDC;Bắt thay đổi\n"
