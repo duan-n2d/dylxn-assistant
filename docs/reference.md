@@ -84,7 +84,9 @@ A file that was indexed only through its identical copy has no last good version
 breaks in the same step in which the copy is deleted, its text leaves the index until it is fixed.
 
 If `knowledge/` is missing, cannot be read or has nothing to index, the build stops with exit code 1
-and leaves the index as it was.
+and leaves the index as it was. This includes intentionally deleting or emptying the last indexed file:
+the previous text may still be searchable. A failed indexing run is not an erasure operation. Do not
+interpret a missing or unreadable directory as confirmation that the stored data should be cleared.
 
 ## Retrieval modes
 
