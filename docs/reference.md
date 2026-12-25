@@ -5,7 +5,8 @@ Detailed usage moved out of the README. Commands assume `uv`; with a plain virtu
 
 ## Knowledge base format
 
-Knowledge lives in `knowledge/` as Markdown, optionally with YAML frontmatter:
+Knowledge lives in `knowledge/` as Markdown, YAML (`.yaml`, `.yml`) or CSV files. Markdown can have
+YAML frontmatter:
 
 ```markdown
 ---
@@ -20,11 +21,27 @@ tags: [cdc, ingestion, streaming]
 Change Data Capture is a technique for identifying and propagating changes from a source database.
 ```
 
-The Markdown is the source of truth. The parser splits each file at every heading into a section,
+The files are the source of truth. The parser splits each Markdown file at every heading into a section,
 and the chunker splits long sections into pieces of at most 1,800 characters (200 characters of
 overlap for hard splits). Each chunk keeps `source`, `title`, `heading` and the frontmatter as
 metadata. `source` is the path from `knowledge/` with forward slashes, and the chunk id is built from
 it, the heading and the position, so ids are the same on Windows and Linux.
+
+YAML and CSV are for structured knowledge such as dbt schemas, data contracts, glossaries and column
+mappings:
+
+- **YAML** keeps the original text, comments included. A document of at most 1,800 characters is one
+  chunk. A larger one is split into one chunk per top-level entry, or per item when the entry is a list
+  of mappings (heading `models › fct_orders`). Longer sections are cut between lines and every part
+  repeats the heading. Custom tags are kept as text and never executed.
+- **CSV** needs a header row. The delimiter can be a comma, semicolon, tab or `|`. Each row becomes
+  `column: value` lines without the blank cells, and rows are grouped to about 1,000 characters (heading
+  `rows 2-9`, numbered as in a spreadsheet). A row with more or fewer cells than the header rejects the
+  file, because its values would end up under the wrong column.
+
+Do not put files with passwords or keys in `knowledge/`. The index is local, but retrieved text is part
+of the prompt, so a hosted `LLM_PROVIDER` receives it. `scripts/build_cloudflare_index.py` uploads
+Markdown files only.
 
 ## Build the index
 

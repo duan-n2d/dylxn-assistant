@@ -9,9 +9,13 @@ from pathlib import Path
 from de_assistant.ingestion.chunker import Chunk, chunk_documents
 from de_assistant.ingestion.loader import find_knowledge_files
 from de_assistant.ingestion.parser import parse_markdown
+from de_assistant.ingestion.structured import parse_csv, parse_yaml
 
 PARSERS = {
     ".md": parse_markdown,
+    ".yaml": parse_yaml,
+    ".yml": parse_yaml,
+    ".csv": parse_csv,
 }
 
 # A larger file is an export, not a note. It is rejected, never cut short silently.
