@@ -8,10 +8,12 @@ file that cannot be parsed is listed, its last good version stays searchable, an
 the exit code is 1.
 """
 
+import sqlite3
 import sys
 
 from de_assistant.ingestion.corpus import load_corpus
 from de_assistant.retrieval.indexer import sync_index
+from de_assistant.retrieval.keyword_store import DEFAULT_FTS_DB
 from de_assistant.retrieval.vector_store import get_client
 
 
@@ -21,8 +23,8 @@ def main(root: str = "knowledge") -> int:
 
     try:
         corpus = load_corpus(root)
-    except FileNotFoundError as exc:
-        print(exc)
+    except OSError as exc:
+        print(f"Cannot read the knowledge directory: {exc}")
         return 1
 
     print(f"Files indexed : {len(corpus.indexed)}")
@@ -47,6 +49,12 @@ def main(root: str = "knowledge") -> int:
 
     try:
         report = sync_index(client, corpus)
+    except sqlite3.DatabaseError as exc:
+        # Subclasses, for example "database is locked", do not mean a damaged file.
+        if type(exc) is not sqlite3.DatabaseError:
+            raise
+        print(f"{DEFAULT_FTS_DB} is damaged ({exc}). Delete the file and run this again.")
+        return 1
     finally:
         client.close()
 

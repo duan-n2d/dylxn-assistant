@@ -22,20 +22,24 @@ def get_connection(
     connection = sqlite3.connect(db_path)
     connection.row_factory = sqlite3.Row
 
-    connection.execute(
-        """
-        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
-        USING fts5(
-            chunk_id UNINDEXED,
-            source,
-            title,
-            heading,
-            content,
-            metadata,
-            tokenize='porter unicode61'
+    try:
+        connection.execute(
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
+            USING fts5(
+                chunk_id UNINDEXED,
+                source,
+                title,
+                heading,
+                content,
+                metadata,
+                tokenize='porter unicode61'
+            )
+            """
         )
-        """
-    )
+    except sqlite3.Error:
+        connection.close()  # Windows cannot delete a damaged file while it is open
+        raise
 
     return connection
 
@@ -101,6 +105,24 @@ def index_chunks(
         connection.commit()
 
 
+def read_chunks(db_path: Path = DEFAULT_FTS_DB) -> list[dict[str, Any]]:
+    """
+    Return every indexed chunk in the shape of a Qdrant payload.
+    """
+    if not db_path.is_file():
+        return []
+
+    with closing(get_connection(db_path)) as connection:
+        rows = connection.execute(
+            "SELECT chunk_id, source, title, heading, content, metadata FROM chunks_fts"
+        ).fetchall()
+
+    return [
+        {**row, "heading": row["heading"] or None, "metadata": json.loads(row["metadata"] or "{}")}
+        for row in map(dict, rows)
+    ]
+
+
 def build_match_query(query: str) -> str | None:
     """
     Turn a natural-language question into an FTS5 MATCH expression.
@@ -134,10 +156,16 @@ def keyword_search(
     Results are ordered best first. `score` is the BM25 relevance as a positive
     number (higher is better). SQLite's bm25() returns the negated value, which
     is why the raw column is flipped here.
+
+    A missing or empty index is an error. Returning no results would turn hybrid
+    search into semantic search without anyone noticing.
     """
     normalized = build_match_query(query)
     if normalized is None:
         return []
+
+    if not db_path.is_file():
+        raise RuntimeError(f"Keyword index not found: {db_path}")
 
     with closing(get_connection(db_path)) as connection:
         rows = connection.execute(
@@ -157,6 +185,9 @@ def keyword_search(
             """,
             (normalized, limit),
         ).fetchall()
+
+        if not rows and not connection.execute("SELECT 1 FROM chunks_fts LIMIT 1").fetchone():
+            raise RuntimeError(f"Keyword index is empty: {db_path}")
 
     results: list[dict[str, Any]] = []
 

@@ -92,6 +92,21 @@ def test_files_without_text_are_reported_as_empty(tmp_path: Path) -> None:
     assert (corpus.chunks, corpus.failures, corpus.duplicates) == ([], {}, {})
 
 
+def test_unreadable_folder_is_a_failure_and_the_rest_is_read(tmp_path: Path, lock_folder) -> None:
+    write(tmp_path / "a.md", "# A\n\nbody\n")
+    write(tmp_path / "sub" / "b.md", "# B\n\nbody\n")
+    write(tmp_path / ".git" / "c.md", "# C\n\nbody\n")
+    lock_folder(tmp_path / "sub")
+
+    corpus = load_corpus(tmp_path)
+
+    name = tmp_path.name
+    assert corpus.indexed == [f"{name}/a.md"]
+    assert list(corpus.failures) == [f"{name}/sub/"]
+    assert corpus.has_failed(f"{name}/sub/deep/b.md")
+    assert not corpus.has_failed(f"{name}/subject.md")
+
+
 def test_missing_directory_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         load_corpus(tmp_path / "nope")

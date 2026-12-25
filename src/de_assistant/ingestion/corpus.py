@@ -28,7 +28,19 @@ class Corpus:
     indexed: list[str] = field(default_factory=list)
     empty: list[str] = field(default_factory=list)
     duplicates: dict[str, str] = field(default_factory=dict)  # source -> source that was kept
-    failures: dict[str, str] = field(default_factory=dict)  # source -> reason
+    failures: dict[str, str] = field(default_factory=dict)  # source, or "folder/" -> reason
+
+    def has_failed(self, source: str) -> bool:
+        """
+        True for a file that failed and for any file below an unreadable folder.
+        """
+        return source in self.failures or any(
+            failed.endswith("/") and source.startswith(failed) for failed in self.failures
+        )
+
+
+def _reason(exc: Exception) -> str:
+    return f"{type(exc).__name__}: {' '.join(str(exc).split())}"
 
 
 def _load_file(path: Path, source: str) -> list[Chunk]:
@@ -59,14 +71,18 @@ def load_corpus(root: str | Path) -> Corpus:
     corpus = Corpus()
     kept: dict[tuple[str, str], str] = {}
 
-    for path in find_knowledge_files(root, PARSERS):
+    def folder_failed(exc: OSError) -> None:
+        folder = Path(exc.filename).relative_to(root).as_posix()
+        corpus.failures[f"{root.name}/{folder}/"] = _reason(exc)
+
+    for path in find_knowledge_files(root, PARSERS, folder_failed):
         source = f"{root.name}/{path.relative_to(root).as_posix()}"
 
         try:
             chunks = _load_file(path, source)
             content_key = (path.suffix.lower(), hashlib.sha256(path.read_bytes()).hexdigest())
         except Exception as exc:  # any parser or file system error belongs to this file only
-            corpus.failures[source] = f"{type(exc).__name__}: {' '.join(str(exc).split())}"
+            corpus.failures[source] = _reason(exc)
             continue
 
         if not chunks:

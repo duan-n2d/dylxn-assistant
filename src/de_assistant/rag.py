@@ -56,8 +56,9 @@ class RAGService:
             chunks = self.retriever.retrieve(question)
         except Exception as exc:
             raise ServiceUnavailableError(
-                "Knowledge search is unavailable. If the index has not been built yet, stop the "
-                "API, run scripts/build_index.py and start the API again."
+                "Knowledge search is unavailable. With APP_MODE=local, check that the index is "
+                "built: stop the API, run scripts/build_index.py and start the API again. With "
+                "APP_MODE=hybrid, check the Cloudflare settings and the connection."
             ) from exc
 
         if not chunks:
@@ -80,6 +81,13 @@ class RAGService:
                 "The language model is unavailable. Check that the configured LLM provider is "
                 "running and that the model name is correct."
             ) from exc
+
+        if not (answer or "").strip():
+            raise ServiceUnavailableError(
+                "The language model returned an empty answer. A reasoning model can use up its "
+                "output token limit before it answers; raise the limit (OLLAMA_NUM_PREDICT for "
+                "Ollama) or use another model."
+            )
 
         return RAGResponse(
             answer=answer,

@@ -127,6 +127,38 @@ def test_provider_failure_is_a_503_and_nobody_else_is_asked(api, monkeypatch, ca
     assert "Could not answer" in caplog.text
 
 
+@pytest.mark.parametrize("answer", ["", "  \n", None])
+def test_empty_answer_is_a_503(api, answer) -> None:
+    """A reasoning model can spend all its output tokens before it answers."""
+    llm = RecordingLLM()
+    llm.generate = lambda prompt, system=None: answer
+    api.rag = RAGService(StubRetriever(["one row per order"]), llm)
+
+    response = ask(api)
+
+    assert response.status_code == 503
+    assert "output token limit" in response.json()["detail"]
+
+
+def test_retrieval_failure_does_not_leak_its_reason(api) -> None:
+    retriever = StubRetriever([])
+    retriever.retrieve = lambda _question: connection_refused()
+    api.rag = RAGService(retriever, RecordingLLM())
+
+    response = ask(api)
+
+    assert response.status_code == 503
+    assert "10.0.0.7" not in response.text
+    # The same text is shown in both modes, so it has to be right in both.
+    assert "APP_MODE=local" in response.text and "APP_MODE=hybrid" in response.text
+
+
+def test_missing_keyword_index_is_a_503(api, monkeypatch) -> None:
+    monkeypatch.setattr(api.retriever, "_semantic_candidates", lambda _query: [])
+
+    assert ask(api).status_code == 503
+
+
 def test_missing_index_is_a_503_that_says_what_to_do(api, monkeypatch) -> None:
     monkeypatch.setattr(retriever_module, "embed_query", lambda _query: [0.1] * 384)
 

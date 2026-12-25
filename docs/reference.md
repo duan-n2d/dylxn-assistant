@@ -71,11 +71,15 @@ What the build does with files it cannot use as they are:
 | File | Result |
 |---|---|
 | Cannot be parsed, is not UTF-8, or is larger than 1 MB | Listed as `FAILED` with the reason; the other files are indexed; its last good version stays searchable; exit code 1 |
+| Below a folder that cannot be opened | The folder is listed as `FAILED`; its files stay searchable as they were; exit code 1 |
 | Same bytes as another file | Indexed once, under the first path in sorted order; the copy is listed |
 | No text | Listed as empty |
 | Hidden (`.obsidian/`, `.draft.md`) | Skipped |
 
-If `knowledge/` is missing or has nothing to index, the build stops with exit code 1 and leaves the
+A file that was indexed only through its identical copy has no last good version of its own: if it
+breaks in the same step in which the copy is deleted, its text leaves the index until it is fixed.
+
+If `knowledge/` is missing, cannot be read or has nothing to index, the build stops with exit code 1 and leaves the
 index as it was.
 
 ## Retrieval modes
@@ -145,7 +149,7 @@ retrieval results.
 |---|---|
 | 200 | An answer. When retrieval returns no chunk at all, a fixed bilingual "nothing found" answer with empty `sources`, without calling the LLM |
 | 401 | `APP_TOKEN` is set and the request does not carry it |
-| 503 | The LLM provider or the index is unavailable. `detail` says what to check; the original error is only in the server log |
+| 503 | The LLM provider or one of the two indexes is unavailable, or the LLM returned an empty answer. `detail` says what to check; the original error is only in the server log |
 
 A failed provider is never replaced by another one: the prompt contains your documents, so where it is
 sent is decided only by the settings.

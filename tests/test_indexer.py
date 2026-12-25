@@ -9,6 +9,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from qdrant_client import QdrantClient
 
 from de_assistant.ingestion.corpus import load_corpus
 from de_assistant.retrieval import indexer, keyword_store, vector_store
@@ -174,6 +175,18 @@ def test_broken_file_keeps_its_last_good_chunks(index: LocalIndex) -> None:
     assert keyword_search("edited", db_path=index.db)
 
 
+def test_unreadable_folder_is_not_treated_as_deleted(index: LocalIndex, lock_folder) -> None:
+    index.write("sub/deep/c.md", "# C\n\nkeep me\n")
+    index.sync()
+    before = index.ids()
+    lock_folder(index.knowledge / "sub")
+
+    report = index.sync()
+
+    assert (report.retained, report.deleted) == (1, 0)
+    assert index.ids() == before
+
+
 @pytest.mark.parametrize("size", [8, 16])
 def test_new_embedding_model_rebuilds_everything(index: LocalIndex, size: int) -> None:
     """Vectors of two models must never share a collection, even with the same size."""
@@ -225,6 +238,59 @@ def test_index_from_the_old_build_script_is_migrated(tmp_path: Path) -> None:
 
     assert index.sync().rebuilt
     assert index.ids() == ["knowledge/sub/a.md:A:0"]
+
+
+def test_old_windows_index_keeps_the_last_good_chunks_of_a_broken_file(tmp_path: Path) -> None:
+    index = LocalIndex(tmp_path)
+    index.write("a.md", "# A\n\nalpha\n")
+    index.write("sub/b.md", "---\ntitle: [unclosed\n---\n# B\n\nzebra\n")
+    source = r"knowledge\sub\b.md"
+    old = {
+        "chunk_id": rf"{source}:C:\temp:0",
+        "source": source,
+        "title": "B",
+        "heading": r"C:\temp",
+        "content": "zebra",
+        "metadata": {"source": source, "chunk_index": 0},
+    }
+    with closing(get_client(index.qdrant)) as client:
+        vector_store.create_collection(client, vector_size=8)
+        vector_store.upsert_payloads(client, [old], [FakeEmbedder().vector("zebra")])
+    keyword_store.index_chunks([old], index.db)
+
+    index.sync()
+
+    # Only the path changes; a backslash in the heading is part of the text.
+    assert index.ids() == ["knowledge/a.md:A:0", r"knowledge/sub/b.md:C:\temp:0"]
+    (row,) = keyword_search("zebra", db_path=index.db)
+    assert row["metadata"]["source"] == "knowledge/sub/b.md"
+    assert index.sync().unchanged == 2
+
+
+def test_interrupted_rebuild_keeps_the_last_good_chunks_of_a_broken_file(
+    index: LocalIndex, monkeypatch
+) -> None:
+    """Qdrant has lost them by then; the keyword index still has them."""
+    before = index.ids()
+    index.write("b.md", "---\ntitle: [unclosed\n---\n# B\n\nzebra\n")
+    monkeypatch.setattr(indexer, "EMBED_BATCH", 1)
+    with pytest.raises(RuntimeError):
+        index.sync(FakeEmbedder(fail_on_call=2), model="model-b")
+
+    report = index.sync(model="model-b")
+
+    assert report.retained == 1
+    assert index.ids() == before
+    assert index.sync(model="model-b").unchanged == 3
+
+
+def test_payloads_are_read_beyond_the_first_page() -> None:
+    payloads = [{"chunk_id": str(n)} for n in range(1001)]
+    with closing(QdrantClient(":memory:")) as client:
+        vector_store.create_collection(client, vector_size=2)
+        vector_store.upsert_payloads(client, payloads, [[1.0, 0.0]] * len(payloads))
+
+        assert len(read_payloads(client)) == 1001
 
 
 def fail(*_args, **_kwargs):
@@ -314,6 +380,35 @@ def test_build_refuses_a_missing_or_empty_directory(tmp_path: Path, build) -> No
     (tmp_path / "knowledge").mkdir()
     assert build.main() == 1
     assert not (tmp_path / "data").exists()
+
+
+def test_build_reports_a_damaged_keyword_index(tmp_path: Path, build, capsys) -> None:
+    (tmp_path / "knowledge").mkdir()
+    (tmp_path / "knowledge" / "a.md").write_text("# A\n\nalpha\n", encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    damaged = tmp_path / "data" / "knowledge_fts.db"
+    damaged.write_bytes(b"not a database" * 100)
+
+    assert build.main() == 1
+    assert "knowledge_fts.db is damaged" in capsys.readouterr().out
+    assert build.embed.calls == 0
+
+    damaged.unlink()  # also shows that the failed run does not keep the file open
+    assert build.main() == 0
+
+
+def test_build_reports_an_unreadable_knowledge_directory(
+    tmp_path: Path, build, capsys, monkeypatch
+) -> None:
+    (tmp_path / "knowledge").mkdir()
+
+    def denied(_path):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr("os.listdir", denied)
+
+    assert build.main() == 1
+    assert "Permission denied" in capsys.readouterr().out
 
 
 def test_build_stops_before_embedding_when_the_index_is_in_use(

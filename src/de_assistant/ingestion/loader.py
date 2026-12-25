@@ -1,4 +1,5 @@
-from collections.abc import Collection
+import os
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 
@@ -17,24 +18,31 @@ def load_markdown_files(root: str | Path) -> list[Path]:
     return sorted(root.rglob("*.md"))
 
 
-def find_knowledge_files(root: str | Path, suffixes: Collection[str]) -> list[Path]:
+def find_knowledge_files(
+    root: str | Path,
+    suffixes: Collection[str],
+    on_error: Callable[[OSError], None],
+) -> list[Path]:
     """
     Find the files to index locally, in the same order on every OS.
 
     Hidden files and folders are skipped: editors keep settings there (for
-    example `.obsidian/`), not knowledge.
+    example `.obsidian/`), not knowledge. `on_error` is told about every folder
+    that cannot be listed, so its files are not mistaken for deleted ones.
     """
     root = Path(root)
 
     if not root.is_dir():
         raise FileNotFoundError(f"Knowledge directory not found: {root}")
 
+    os.listdir(root)  # an unreadable root is an error, not an empty knowledge base
+
     found = []
-    for path in root.rglob("*"):
-        parts = path.relative_to(root).parts
-        if any(part.startswith(".") for part in parts):
-            continue
-        if path.suffix.lower() in suffixes and path.is_file():
-            found.append((parts, path))
+    for folder, subfolders, names in os.walk(root, onerror=on_error):
+        subfolders[:] = [name for name in subfolders if not name.startswith(".")]
+        for name in names:
+            path = Path(folder) / name
+            if not name.startswith(".") and path.suffix.lower() in suffixes:
+                found.append((path.relative_to(root).parts, path))
 
     return [path for _, path in sorted(found)]

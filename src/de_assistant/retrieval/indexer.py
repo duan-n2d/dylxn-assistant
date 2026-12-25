@@ -1,7 +1,7 @@
 """Bring the local Qdrant and SQLite indexes in line with the knowledge files."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -10,7 +10,7 @@ from qdrant_client import QdrantClient
 
 from de_assistant.ingestion.corpus import Corpus
 from de_assistant.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL, embed_documents
-from de_assistant.retrieval.keyword_store import DEFAULT_FTS_DB, index_chunks
+from de_assistant.retrieval.keyword_store import DEFAULT_FTS_DB, index_chunks, read_chunks
 from de_assistant.retrieval.vector_store import (
     DEFAULT_COLLECTION,
     chunk_payload,
@@ -41,6 +41,32 @@ def _canonical(payload: dict[str, Any] | None) -> str:
     return json.dumps(payload, sort_keys=True, ensure_ascii=False)
 
 
+def _last_good_chunks(
+    corpus: Corpus, payloads: Iterable[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """
+    Stored chunks of the files that cannot be read now, by point id.
+
+    An index built on Windows by an older version has backslashes in the source;
+    those chunks are kept under the id the file has today.
+    """
+    kept = {}
+    for payload in payloads:
+        old = payload.get("source") or ""
+        source = old if corpus.has_failed(old) else old.replace("\\", "/")
+        if not payload.get("chunk_id") or not corpus.has_failed(source):
+            continue
+        if source != old:
+            payload = {
+                **payload,
+                "source": source,
+                "chunk_id": source + payload["chunk_id"][len(old) :],
+                "metadata": {**(payload.get("metadata") or {}), "source": source},
+            }
+        kept[make_point_id(payload["chunk_id"])] = payload
+    return kept
+
+
 def sync_index(
     client: QdrantClient,
     corpus: Corpus,
@@ -64,11 +90,9 @@ def sync_index(
     rebuild = rebuild or get_embedding_model_name(client) != embedding_model
     stored = read_payloads(client)
 
-    retained = {
-        point_id: payload
-        for point_id, payload in stored.items()
-        if payload.get("source") in corpus.failures
-    }
+    # SQLite is written last, so after an interrupted rebuild it still has the
+    # chunks Qdrant lost. Where both have a chunk, Qdrant is the newer one.
+    retained = _last_good_chunks(corpus, [*read_chunks(db_path), *stored.values()])
     wanted = {make_point_id(chunk.id): chunk_payload(chunk) for chunk in corpus.chunks} | retained
 
     changed = [

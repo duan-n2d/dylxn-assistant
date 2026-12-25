@@ -6,6 +6,7 @@ import pytest
 
 from de_assistant.retrieval.keyword_store import (
     build_match_query,
+    get_connection,
     index_chunks,
     keyword_search,
 )
@@ -181,6 +182,23 @@ def test_keyword_scores_are_positive_and_descending(fts_db: Path) -> None:
     assert results[0]["chunk_id"] == "hnsw"
     assert all(score > 0 for score in scores)
     assert scores == sorted(scores, reverse=True)
+
+
+def test_missing_or_empty_keyword_index_is_an_error(tmp_path: Path) -> None:
+    """Regression: a missing file was created empty and hybrid became semantic only."""
+    db = tmp_path / "fts.db"
+
+    with pytest.raises(RuntimeError, match="not found"):
+        keyword_search("grain", db_path=db)
+    assert not db.exists()
+
+    get_connection(db).close()
+    with pytest.raises(RuntimeError, match="empty"):
+        keyword_search("grain", db_path=db)
+
+
+def test_no_match_in_a_filled_keyword_index_is_not_an_error(fts_db: Path) -> None:
+    assert keyword_search("kubernetes", db_path=fts_db) == []
 
 
 def test_match_query_neutralises_fts_syntax() -> None:
