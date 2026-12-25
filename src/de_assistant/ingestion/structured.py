@@ -25,6 +25,8 @@ PREAMBLE_CHARS = 200
 
 NAME_KEYS = ("name", "id", "title", "key", "term")
 
+DELIMITERS = (",", ";", "\t", "|")
+
 Section = tuple[str | None, int, int]  # heading, first line, last line (exclusive)
 
 
@@ -119,30 +121,60 @@ def _split_document(root: yaml.Node, lines: list[str], start: int, end: int) -> 
         return [(None, start, end)]
     starts[0] = start
 
+    def size(first: int, last: int) -> int:
+        return len("".join(lines[first:last]))
+
+    # Short scalars are grouped whole, without a heading: each brings its own key.
+    # A long one is a section, so that every part it is cut into repeats the key.
     sections: list[Section] = []
     for (_, heading, scalar), first, last in zip(entries, starts, [*starts[1:], end], strict=True):
-        follows_scalars = bool(sections) and sections[-1][0] is None
-        if scalar:
-            if follows_scalars:
+        short = scalar and size(first, last) <= GROUP_CHARS
+        if sections and sections[-1][0] is None:
+            previous = sections[-1][1]
+            joins_group = short and size(previous, last) <= GROUP_CHARS
+            has_preamble = not scalar and size(previous, first) < PREAMBLE_CHARS
+            if joins_group or has_preamble:
                 first = sections.pop()[1]
-            sections.append((None, first, last))
-        else:
-            if follows_scalars and len("".join(lines[sections[-1][1] : first])) < PREAMBLE_CHARS:
-                first = sections.pop()[1]
-            sections.append((heading, first, last))
+        sections.append((None if short else heading, first, last))
     return sections
 
 
 def _clean(lines: list[str]) -> list[str]:
     """
     Drop blank lines and document markers at both ends.
+
+    An indented `---` or `...` is text inside a block scalar, not a marker.
     """
+
+    def is_content(line: str) -> bool:
+        return bool(line.strip()) and line.rstrip() not in ("---", "...")
+
     start, end = 0, len(lines)
-    while start < end and lines[start].strip() in ("", "---", "..."):
+    while start < end and not is_content(lines[start]):
         start += 1
-    while end > start and lines[end - 1].strip() in ("", "---", "..."):
+    while end > start and not is_content(lines[end - 1]):
         end -= 1
     return lines[start:end]
+
+
+def _cut(text: str, max_chars: int) -> list[str]:
+    """
+    Cut long text at line ends, or at spaces inside a very long line.
+
+    Only the second half of the window is searched, so no part is tiny. Joined,
+    the parts give the text again.
+    """
+    half = max_chars // 2
+    parts = []
+    while len(text) > max_chars:
+        at = (
+            text.rfind("\n", half, max_chars) + 1
+            or text.rfind(" ", half, max_chars) + 1
+            or max_chars
+        )
+        parts.append(text[:at])
+        text = text[at:]
+    return [*parts, text]
 
 
 def _group(parts: list[str], max_chars: int) -> list[list[str]]:
@@ -187,15 +219,15 @@ def parse_yaml(path: Path, source: str | None = None) -> list[Document]:
 
         for name, first, last in sections:
             heading = " › ".join(part for part in (prefix, name) if part) or None
-            section = _clean(lines[first:last])
+            section = "".join(_clean(lines[first:last]))
             context = f"{heading}\n" if heading and name else ""
             parts = [section]
-            if len(context) + len("".join(section)) > DEFAULT_MAX_CHARS:
-                # Cut between lines; each part repeats the heading.
+            if len(context) + len(section) > DEFAULT_MAX_CHARS:
+                # Each part repeats the heading.
                 context = f"{heading}\n" if heading else ""
-                parts = _group(section, GROUP_CHARS)
+                parts = _cut(section, GROUP_CHARS)
             for part in parts:
-                content = "".join(part).strip("\n").rstrip()
+                content = part.strip("\n").rstrip()
                 if not content:
                     continue
                 documents.append(
@@ -212,40 +244,76 @@ def parse_yaml(path: Path, source: str | None = None) -> list[Document]:
 # --- CSV ---------------------------------------------------------------------
 
 
-def _detect_delimiter(text: str) -> str:
-    """
-    The delimiter that gives the header the most columns; a comma when tied.
-    """
+Rows = list[tuple[int, list[str]]]  # row number in the file, cells
 
-    def columns(delimiter: str) -> int:
-        rows = csv.reader(io.StringIO(text), delimiter=delimiter)
-        return len(next((row for row in rows if row), []))
 
-    return max(",;\t|", key=columns)
+def _read_rows(text: str, delimiter: str) -> Rows:
+    """
+    Read the rows that are not blank; all must have as many cells as the header.
+    """
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
+    rows = [(n, cells) for n, cells in enumerate(reader, start=1) if any(map(str.strip, cells))]
+    for number, cells in rows:
+        if len(cells) != len(rows[0][1]):
+            raise ValueError(
+                f"row {number} has {len(cells)} cells, the header has {len(rows[0][1])}"
+            )
+    return rows
+
+
+def _read_table(text: str) -> Rows:
+    """
+    Read a CSV text with the only delimiter that fits every row.
+
+    A wrong guess would put values under the wrong column, so two delimiters that
+    both fit are an error. The `sep=;` line that Excel understands settles it.
+    """
+    first_line, _, rest = text.partition("\n")
+    if first_line.lower().startswith("sep=") and len(first_line) == 5:
+        return _read_rows("\n" + rest, first_line[4])  # keeps the row numbers of the file
+
+    tables: dict[str, Rows] = {}
+    errors: dict[str, Exception] = {}
+    for delimiter in DELIMITERS:
+        try:
+            tables[delimiter] = _read_rows(text, delimiter)
+        except (csv.Error, ValueError) as exc:
+            errors[delimiter] = exc
+
+    fitting = [d for d, rows in tables.items() if rows and len(rows[0][1]) > 1]
+    if len(fitting) > 1:
+        raise ValueError(
+            f"more than one delimiter fits: {fitting}; add a first line with sep= and the right one"
+        )
+    if fitting:
+        return tables[fitting[0]]
+
+    # Nothing splits every row. Report the delimiter that splits the header best; if
+    # none does, the file has one column and reads the same with any of them.
+    def header_cells(delimiter: str) -> int:
+        reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+        return len(next((cells for cells in reader if any(map(str.strip, cells))), []))
+
+    best = max(DELIMITERS, key=header_cells)
+    if best in errors:
+        raise errors[best]
+    return tables[best]
 
 
 def parse_csv(path: Path, source: str | None = None) -> list[Document]:
     """
     Parse a CSV file with a header row into groups of `column: value` rows.
 
-    A row with a different number of cells than the header rejects the file: its
-    values would be shown under the wrong column. Rows are numbered as in a
-    spreadsheet, with the header as row 1.
+    Rows are numbered as in the file opened as a spreadsheet.
     """
-    text = read_text(path)
-    header: list[str] | None = None
-    rows: list[tuple[int, str]] = []
+    table = _read_table(read_text(path))
+    if not table:
+        return []
 
-    reader = csv.reader(io.StringIO(text), delimiter=_detect_delimiter(text), strict=True)
-    for number, cells in enumerate(reader, start=1):
-        if not any(cell.strip() for cell in cells):
-            continue
-        if header is None:
-            header = [cell.strip() or f"column_{n}" for n, cell in enumerate(cells, start=1)]
-            continue
-        if len(cells) != len(header):
-            raise ValueError(f"row {number} has {len(cells)} cells, the header has {len(header)}")
-        values = zip(header, (cell.strip() for cell in cells), strict=True)
+    header = [cell.strip() or f"column_{n}" for n, cell in enumerate(table[0][1], start=1)]
+    rows: list[tuple[int, str]] = []
+    for number, cells in table[1:]:
+        values = zip(header, map(str.strip, cells), strict=True)
         rows.append((number, "\n".join(f"{name}: {value}" for name, value in values if value)))
 
     documents = []

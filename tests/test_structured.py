@@ -111,6 +111,54 @@ def test_long_yaml_section_repeats_its_heading_in_every_part(tmp_path: Path) -> 
     assert len(chunk_documents(documents)) == len(documents)
 
 
+def pieces_of(documents: list[Document], text: str) -> list[Document]:
+    return [document for document in documents if text in document.content]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("|\n" + "  about {key} and its owner\n" * 80, id="block"),
+        pytest.param("about {key} and its owner " * 80 + "\n", id="one-long-line"),
+    ],
+)
+def test_every_part_of_a_long_top_level_text_names_its_key(tmp_path: Path, value: str) -> None:
+    """Regression: the second half of `cdc` was stored without a key, next to `scd`."""
+    text = "".join(f"{key}: {value.format(key=key)}" for key in ("cdc", "scd"))
+
+    documents = parse(tmp_path, "runbook.yaml", text)
+
+    assert set(headings(documents)) == {"cdc", "scd"}
+    for key in ("cdc", "scd"):
+        parts = pieces_of(documents, f"about {key}")
+        assert len(parts) > 1
+        assert all(part.content.startswith(f"{key}\n") for part in parts)
+    assert not set(map(id, pieces_of(documents, "about cdc"))) & set(
+        map(id, pieces_of(documents, "about scd"))
+    )
+    assert "\n".join(d.content.partition("\n")[2] for d in documents).split() == text.split()
+    assert len(chunk_documents(documents)) == len(documents)
+
+
+def test_short_scalars_are_never_cut_apart(tmp_path: Path) -> None:
+    text = "".join(f"k{n}: |\n" + f"  text of k{n}\n" * 25 for n in range(8))
+
+    documents = parse(tmp_path, "a.yaml", text)
+
+    for n in range(8):
+        (document,) = pieces_of(documents, f"text of k{n}")
+        assert document.content.count(f"text of k{n}") == 25
+        assert f"k{n}: |" in document.content
+
+
+def test_document_markers_inside_a_block_scalar_are_text(tmp_path: Path) -> None:
+    text = "example: |\n  ---\n  title: x\n  ---\nstub: |\n  def f():\n      ..."
+
+    (document,) = parse(tmp_path, "a.yaml", f"---\n{text}\n...\n")
+
+    assert document.content == text
+
+
 def test_multi_document_yaml(tmp_path: Path) -> None:
     text = "---\nname: orders\nowner: finance\n---\n# second\nowner: sales\n---\n...\n"
 
@@ -200,6 +248,31 @@ def test_single_column_csv(tmp_path: Path) -> None:
     (document,) = parse(tmp_path, "terms.csv", "term\nHNSW\n")
 
     assert (document.content, document.heading) == ("term: HNSW", "row 2")
+
+
+def test_delimiter_has_to_fit_every_row(tmp_path: Path) -> None:
+    """The commas give the header more cells, but only the semicolon fits the rows."""
+    text = "Tên;Mô tả (ngắn, gọn, rõ)\nCDC;Bắt thay đổi\n"
+
+    (document,) = parse(tmp_path, "a.csv", text)
+
+    assert document.content == "Tên: CDC\nMô tả (ngắn, gọn, rõ): Bắt thay đổi"
+
+
+AMBIGUOUS = "Chỉ tiêu;Giá trị (tr, đ)\nDoanh thu;1,5\n"
+
+
+def test_ambiguous_delimiter_is_rejected_not_guessed(tmp_path: Path) -> None:
+    """Regression: this was read with commas, which put "Doanh thu;1" in one cell."""
+    with pytest.raises(ValueError, match="more than one delimiter fits.*sep="):
+        parse(tmp_path, "a.csv", AMBIGUOUS)
+
+
+def test_excel_sep_line_settles_the_delimiter(tmp_path: Path) -> None:
+    (document,) = parse(tmp_path, "a.csv", "sep=;\n" + AMBIGUOUS)
+
+    assert document.content == "Chỉ tiêu: Doanh thu\nGiá trị (tr, đ): 1,5"
+    assert document.heading == "row 3"
 
 
 def test_quoted_delimiters_and_newlines_stay_in_the_cell(tmp_path: Path) -> None:

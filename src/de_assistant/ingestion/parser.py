@@ -53,6 +53,8 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
         return {}, text
 
     metadata = yaml.safe_load("\n".join(lines[1:end]))
+    if metadata is None:  # nothing, or only comments
+        metadata = {}
 
     if not isinstance(metadata, dict):
         return {}, text

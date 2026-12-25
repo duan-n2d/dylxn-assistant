@@ -142,6 +142,11 @@ def test_text_between_two_rules_is_not_frontmatter(tmp_path: Path, text: str) ->
     assert contents == ["Intro paragraph.", "body"]
 
 
+@pytest.mark.parametrize("block", ["", "# title: x\n# tags: []\n"])
+def test_frontmatter_without_values_is_not_body_text(block: str) -> None:
+    assert parse_frontmatter(f"---\n{block}---\n\n# Real\n") == ({}, "# Real\n")
+
+
 def test_frontmatter_value_can_contain_dashes() -> None:
     metadata, body = parse_frontmatter("---\ntitle: A --- B\ntags: [x]\n---\n# H\n")
 

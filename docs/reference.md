@@ -32,12 +32,14 @@ mappings:
 
 - **YAML** keeps the original text, comments included. A document of at most 1,800 characters is one
   chunk. A larger one is split into one chunk per top-level entry, or per item when the entry is a list
-  of mappings (heading `models › fct_orders`). Longer sections are cut between lines and every part
-  repeats the heading. Custom tags are kept as text and never executed.
-- **CSV** needs a header row. The delimiter can be a comma, semicolon, tab or `|`. Each row becomes
-  `column: value` lines without the blank cells, and rows are grouped to about 1,000 characters (heading
-  `rows 2-9`, numbered as in a spreadsheet). A row with more or fewer cells than the header rejects the
-  file, because its values would end up under the wrong column.
+  of mappings (heading `models › fct_orders`); short top-level values are grouped. Longer sections are
+  cut into parts and every part repeats the heading. Custom tags are kept as text and never executed.
+- **CSV** needs a header row. The delimiter can be a comma, semicolon, tab or `|`, and it has to fit
+  every row. If more than one fits, the file is rejected; add a first line such as `sep=;` (Excel
+  understands it too) to say which one it is. Each row becomes `column: value` lines without the blank
+  cells, and rows are grouped to about 1,000 characters (heading `rows 2-9`, numbered as in a
+  spreadsheet). A row with more or fewer cells than the header rejects the file, because its values
+  would end up under the wrong column.
 
 Do not put files with passwords or keys in `knowledge/`. The index is local, but retrieved text is part
 of the prompt, so a hosted `LLM_PROVIDER` receives it. `scripts/build_cloudflare_index.py` uploads

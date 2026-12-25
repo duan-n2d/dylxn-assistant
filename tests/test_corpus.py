@@ -82,6 +82,18 @@ def test_identical_files_are_indexed_once(tmp_path: Path) -> None:
     assert corpus.duplicates == {f"{name}/b.md": f"{name}/a.md", f"{name}/c.md": f"{name}/a.md"}
 
 
+def test_copy_with_the_other_yaml_suffix_is_a_duplicate(tmp_path: Path) -> None:
+    for name in ("s.yml", "s.yaml", "s.csv"):
+        write(tmp_path / name, "name: x\nowner: y\n")
+
+    corpus = load_corpus(tmp_path)
+
+    name = tmp_path.name
+    assert corpus.duplicates == {f"{name}/s.yml": f"{name}/s.yaml"}
+    # The same bytes read by another parser are not a copy.
+    assert f"{name}/s.csv" in corpus.indexed
+
+
 def test_files_without_text_are_reported_as_empty(tmp_path: Path) -> None:
     write(tmp_path / "blank.md", "")
     write(tmp_path / "headings.md", "# Only\n\n## Headings\n")

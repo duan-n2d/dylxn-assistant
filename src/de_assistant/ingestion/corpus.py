@@ -69,7 +69,7 @@ def load_corpus(root: str | Path) -> Corpus:
     """
     root = Path(os.path.abspath(root))  # not resolve(): a symlink keeps its own name
     corpus = Corpus()
-    kept: dict[tuple[str, str], str] = {}
+    kept: dict[tuple[object, str], str] = {}  # (parser, content hash) -> source
 
     def folder_failed(exc: OSError) -> None:
         folder = Path(exc.filename).relative_to(root).as_posix()
@@ -80,7 +80,8 @@ def load_corpus(root: str | Path) -> Corpus:
 
         try:
             chunks = _load_file(path, source)
-            content_key = (path.suffix.lower(), hashlib.sha256(path.read_bytes()).hexdigest())
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            content_key = (PARSERS[path.suffix.lower()], digest)
         except Exception as exc:  # any parser or file system error belongs to this file only
             corpus.failures[source] = _reason(exc)
             continue
