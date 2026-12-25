@@ -439,6 +439,7 @@ def test_build_without_changes_does_not_load_torch(tmp_path: Path, build) -> Non
     )
     subprocess.run([sys.executable, "-c", code], cwd=tmp_path, check=True, timeout=120)
 
+
 def test_structured_edit_delete_and_hybrid_parity(tmp_path: Path, monkeypatch) -> None:
     from de_assistant.retrieval import retriever
 
@@ -460,8 +461,7 @@ def test_structured_edit_delete_and_hybrid_parity(tmp_path: Path, monkeypatch) -
     index.sync(repair)
     assert repair.calls == 0
     expected = {
-        chunk.id: vector_store.chunk_payload(chunk)
-        for chunk in load_corpus(index.knowledge).chunks
+        chunk.id: vector_store.chunk_payload(chunk) for chunk in load_corpus(index.knowledge).chunks
     }
     with closing(get_client(index.qdrant)) as client:
         vectors = {row["chunk_id"]: row for row in read_payloads(client).values()}
@@ -474,7 +474,8 @@ def test_structured_edit_delete_and_hybrid_parity(tmp_path: Path, monkeypatch) -
         monkeypatch.setattr(retriever, "get_client", lambda: client)
         monkeypatch.setattr(retriever, "embed_query", embed.vector)
         monkeypatch.setattr(
-            retriever, "keyword_search",
+            retriever,
+            "keyword_search",
             lambda query, limit: keyword_search(query, limit, index.db),
         )
         hybrid = retriever.Retriever(limit=10, backend="local", min_score=-1)
@@ -483,8 +484,11 @@ def test_structured_edit_delete_and_hybrid_parity(tmp_path: Path, monkeypatch) -
         for hit in hits:
             payload = expected[hit.chunk_id]
             assert (hit.content, hit.source, hit.title, hit.heading, hit.metadata) == (
-                payload["content"], payload["source"], payload["title"],
-                payload["heading"], payload["metadata"],
+                payload["content"],
+                payload["source"],
+                payload["title"],
+                payload["heading"],
+                payload["metadata"],
             )
     replay = FakeEmbedder()
     index.sync(replay)
