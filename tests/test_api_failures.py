@@ -34,7 +34,7 @@ class RecordingLLM:
 
     def generate(self, prompt: str, system: str | None = None) -> str:
         self.prompts.append(prompt)
-        return "answer [Source 1]"
+        return "Grain is one row per order. [Source 1]"
 
 
 @pytest.fixture
@@ -58,12 +58,12 @@ def ask(api, question: str = "Grain là gì?") -> httpx.Response:
 
 
 def test_answer_with_sources(api) -> None:
-    api.rag = RAGService(StubRetriever(["one row per order"]), RecordingLLM())
+    api.rag = RAGService(StubRetriever(["Grain is one row per order."]), RecordingLLM())
 
-    response = ask(api)
+    response = ask(api, "What is Grain?")
 
     assert response.status_code == 200
-    assert response.json()["answer"] == "answer [Source 1]"
+    assert response.json()["answer"] == "Grain is one row per order. [Source 1]"
     assert response.json()["sources"][0]["source"] == "knowledge/a.md"
 
 

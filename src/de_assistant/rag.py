@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 
+from de_assistant.grounding import grounded_answer
 from de_assistant.llm.client import LLMClient
 from de_assistant.llm.prompts import (
-    SYSTEM_PROMPT,
+    EXTRACTIVE_SYSTEM_PROMPT,
     build_user_prompt,
 )
 from de_assistant.retrieval.context import (
@@ -15,8 +16,8 @@ from de_assistant.retrieval.retriever import (
 )
 
 NO_EVIDENCE_ANSWER = (
-    "Kho kiến thức không có nội dung nào liên quan đến câu hỏi này.\n"
-    "The knowledge base has nothing related to this question."
+    "Kho kiến thức không có đủ bằng chứng trực tiếp để trả lời câu hỏi này.\n"
+    "The knowledge base has insufficient direct evidence to answer this question."
 )
 
 
@@ -65,6 +66,8 @@ class RAGService:
             return RAGResponse(answer=NO_EVIDENCE_ANSWER, sources=[])
 
         context: Context = build_context(chunks)
+        if not context.sources:
+            return RAGResponse(answer=NO_EVIDENCE_ANSWER, sources=[])
 
         prompt = build_user_prompt(
             question=question,
@@ -74,7 +77,7 @@ class RAGService:
         try:
             answer = self.llm.generate(
                 prompt=prompt,
-                system=SYSTEM_PROMPT,
+                system=EXTRACTIVE_SYSTEM_PROMPT,
             )
         except Exception as exc:
             raise ServiceUnavailableError(
@@ -89,7 +92,8 @@ class RAGService:
                 "Ollama) or use another model."
             )
 
-        return RAGResponse(
-            answer=answer,
-            sources=context.sources,
-        )
+        grounded = grounded_answer(question, answer, context)
+        if grounded is None:
+            return RAGResponse(answer=NO_EVIDENCE_ANSWER, sources=[])
+        text, sources = grounded
+        return RAGResponse(answer=text, sources=sources)
