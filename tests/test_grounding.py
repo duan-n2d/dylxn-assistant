@@ -37,6 +37,11 @@ class StubLLM:
         return self.answer
 
 
+@pytest.fixture(autouse=True)
+def strict_mode(monkeypatch):
+    monkeypatch.setattr(settings, "grounding_mode", "strict")
+
+
 @pytest.fixture
 def api(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -240,3 +245,102 @@ def test_duration_requires_an_explicit_value_and_unit(text):
         "What is Kafka retention duration?"
     )
     assert result.answer == NO_EVIDENCE_ANSWER and result.sources == []
+
+
+@pytest.mark.parametrize(
+    "question,contents,model_reply,expected_reply,source_paths",
+    [
+        (
+            "Compare OLTP and OLAP.",
+            ["OLTP handles transactions.", "OLAP supports analytics."],
+            "OLAP helps analyze historical data [Source 2], while OLTP handles writes [Source 1].",
+            "OLAP helps analyze historical data [Source 1], while OLTP handles writes [Source 2].",
+            ["knowledge/2.md", "knowledge/1.md"],
+        ),
+        (
+            "What is OLTP?",
+            ["OLTP handles transactions."],
+            "OLTP is used for processing transactions. [Source 1]",
+            "OLTP is used for processing transactions. [Source 1]",
+            ["knowledge/1.md"],
+        ),
+    ],
+)
+def test_default_preserves_cited_synthesis_and_paraphrase(
+    api, monkeypatch, question, contents, model_reply, expected_reply, source_paths
+):
+    monkeypatch.setattr(settings, "grounding_mode", "citation")
+    result = ask(api, question, StubRetriever(*contents), StubLLM(model_reply))
+    assert result.status_code == 200
+    assert result.json()["answer"] == expected_reply
+    assert [source["source"] for source in result.json()["sources"]] == source_paths
+
+
+def test_default_rejects_citation_to_omitted_source(api, monkeypatch):
+    monkeypatch.setattr(settings, "grounding_mode", "citation")
+    retriever = StubRetriever("OLTP handles transactions.", "OLAP supports analytics.")
+    full = build_context(retriever.chunks)
+    monkeypatch.setattr(settings, "context_max_chars", full.text.index("\n\n[Source 2]"))
+    llm = StubLLM("OLAP supports analytics. [Source 2]")
+    result = ask(api, "What is OLAP?", retriever, llm)
+    assert result.status_code == 200
+    assert result.json() == {"answer": NO_EVIDENCE_ANSWER, "sources": []}
+    assert "OLAP supports analytics" not in llm.prompts[0]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "OLTP processes transactions.",
+        "OLTP processes transactions [Source 0].",
+        "OLTP processes transactions [Source 1, 2].",
+        "OLTP processes transactions [Source2].",
+        "OLTP processes transactions [Source 1] and another [Source 9].",
+        "OLTP processes transactions [Source 1] and another [Source2].",
+    ],
+)
+def test_default_rejects_missing_or_invalid_markers(api, monkeypatch, reply):
+    monkeypatch.setattr(settings, "grounding_mode", "citation")
+    response = ask(
+        api, "What is OLTP?", StubRetriever("OLTP handles transactions."), StubLLM(reply)
+    )
+    assert response.status_code == 200
+    assert response.json() == {"answer": NO_EVIDENCE_ANSWER, "sources": []}
+
+
+@pytest.mark.parametrize(
+    "question,contents,reply",
+    [
+        (
+            "What is Default dbt_valid_to marker?",
+            ["Default dbt_valid_to marker is NULL.", "Default dbt_valid_to marker is not NULL."],
+            "Default dbt_valid_to marker is NULL. [Source 1]",
+        ),
+        (
+            "What is Kafka retention duration?",
+            ["Kafka retention duration is 7 days or 30 days."],
+            "Kafka retention duration is 7 days or 30 days. [Source 1]",
+        ),
+        (
+            "What is OLTP?",
+            ["The following statement is wrong. OLTP is analytical."],
+            "OLTP is analytical. [Source 1]",
+        ),
+        (
+            "OLTP là gì?",
+            ["Ví dụ sai. OLTP là hệ thống phân tích."],
+            "OLTP là hệ thống phân tích. [Source 1]",
+        ),
+    ],
+)
+def test_opt_in_refuses_reviewed_ambiguity_and_corrective_examples(api, question, contents, reply):
+    response = ask(api, question, StubRetriever(*contents), StubLLM(reply))
+    assert response.status_code == 200
+    assert response.json() == {"answer": NO_EVIDENCE_ANSWER, "sources": []}
+
+
+def test_strict_opt_in_setting_is_not_default(monkeypatch):
+    from de_assistant.config import Settings
+
+    monkeypatch.delenv("GROUNDING_MODE", raising=False)
+    assert Settings(_env_file=None).grounding_mode == "citation"

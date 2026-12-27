@@ -10,7 +10,8 @@ from de_assistant.retrieval.context import Context, evidence_units
 from de_assistant.retrieval.retriever import RetrievedChunk
 
 _CITATION_LINE = re.compile(r"(.+?)\s+\[Source ([1-9][0-9]{0,2})\]")
-_CITATION_MARKER = re.compile(r"\[\s*source\b", re.IGNORECASE)
+_CITATION_MARKER = re.compile(r"\[\s*sources?(?=\b|\d)", re.IGNORECASE)
+_CITATION = re.compile(r"\[Source ([1-9][0-9]{0,2})\]")
 _EN_QUESTION = re.compile(r"(?:what (?:is|are) (?:the )?)(.+)", re.IGNORECASE)
 _VI_QUESTION = re.compile(r"(.+?) là gì", re.IGNORECASE)
 _USER_SPECIFIC = re.compile(
@@ -25,7 +26,7 @@ _COMPLEX = re.compile(
 )
 _NONANSWER = re.compile(
     r"\b(?:configurable|unknown|unspecified|depends|varies|not|none specified|"
-    r"không rõ|không biết|không xác định|tùy|phụ thuộc|có thể cấu hình)\b",
+    r"không|tùy|phụ thuộc|có thể cấu hình)\b",
     re.IGNORECASE,
 )
 _NUMERIC_FIELD = re.compile(
@@ -39,6 +40,14 @@ _DURATION_VALUE = re.compile(
     r"years?|giây|phút|giờ|ngày|tuần|tháng|năm)\b",
     re.IGNORECASE,
 )
+# Reject explicit corrective/false-example cues in any presented evidence in strict mode.
+# This heuristic is intentionally not a general contextual-negation detector.
+_CORRECTIVE = re.compile(
+    r"\b(?:wrong|false|incorrect|misleading|not true|counterexample|sai|không đúng|"
+    r"không chính xác|ví dụ sai)\b",
+    re.IGNORECASE,
+)
+_ALTERNATIVE = re.compile(r"\b(?:or|and|to|through|hoặc|hay|đến|và)\b|[–—]", re.IGNORECASE)
 # Scope qualifiers require a literal single subject; not implicit project-specific facts.
 _RELATION = r"(?:is|are|means|refers to|equals|là|có nghĩa là)"
 
@@ -54,25 +63,61 @@ def _focus(question: str) -> str | None:
     return focus
 
 
-def _direct_match(focus: str, quote: str) -> bool:
-    if _CITATION_MARKER.search(quote) or _USER_SPECIFIC.search(quote):
-        return False
-    # Require the exact subject to be directly defined, not a mere keyword overlap.
+def _direct_predicate(focus: str, quote: str) -> str | None:
+    """Literal subject/relation, including negative and non-answer predicates."""
     match = re.fullmatch(
         rf"(?:(?:a|an|the) )?{re.escape(focus)}\s+{_RELATION}\s+(.+)",
         quote,
         re.IGNORECASE,
     )
-    if not match:
+    return match.group(1).strip(" .!?") if match else None
+
+
+def _direct_match(focus: str, quote: str) -> bool:
+    if _CITATION_MARKER.search(quote) or _USER_SPECIFIC.search(quote):
         return False
-    predicate = match.group(1).strip(" .!?")
-    if not predicate or _NONANSWER.search(predicate):
+    predicate = _direct_predicate(focus, quote)
+    if not predicate or _NONANSWER.search(predicate) or _CORRECTIVE.search(predicate):
         return False
-    if _DURATION_FIELD.search(focus) and not _DURATION_VALUE.search(predicate):
+    if _DURATION_FIELD.search(focus) and not _DURATION_VALUE.fullmatch(predicate):
         return False
-    if _NUMERIC_FIELD.search(focus) and not re.match(r"\d", predicate):
+    if _NUMERIC_FIELD.search(focus) and (
+        not re.match(r"\d", predicate) or _ALTERNATIVE.search(predicate)
+    ):
         return False
     return bool(re.search(r"\w", predicate))
+
+
+def citation_accounted_answer(
+    answer: str, context: Context
+) -> tuple[str, list[RetrievedChunk]] | None:
+    """Validate citation syntax/visibility and map cited excerpts to returned source order.
+
+    This is not a semantic claim checker: synthesis and paraphrases may still be unsupported.
+    Every Source-like marker must be valid and refer to a presented excerpt. No marker,
+    malformed marker, or omitted source means abstention. The answer prose is unchanged.
+    """
+    markers = list(_CITATION_MARKER.finditer(answer))
+    if not markers:
+        return None
+    numbers: dict[int, int] = {}
+    selected: list[RetrievedChunk] = []
+    output: list[str] = []
+    offset = 0
+    for marker in markers:
+        match = _CITATION.match(answer, marker.start())
+        if match is None:
+            return None
+        index = int(match.group(1))
+        if index > len(context.sources):
+            return None
+        if index not in numbers:
+            selected.append(context.sources[index - 1])
+            numbers[index] = len(selected)
+        output.extend((answer[offset : match.start()], f"[Source {numbers[index]}]"))
+        offset = match.end()
+    output.append(answer[offset:])
+    return "".join(output), selected
 
 
 def grounded_answer(
@@ -88,13 +133,15 @@ def grounded_answer(
     focus = _focus(question)
     if focus is None:
         return None
+    if any(_CORRECTIVE.search(source.content) for source in context.sources):
+        return None
     # Refuse ambiguous/contradictory direct statements. Without a semantic verifier,
     # we cannot safely choose between differently worded candidate values.
     direct_units = {
-        unit.casefold().rstrip(".!?")
+        _direct_predicate(focus, unit).casefold()
         for source in context.sources
         for unit in evidence_units(source.content)
-        if _direct_match(focus, unit)
+        if _direct_predicate(focus, unit)
     }
     if len(direct_units) != 1:
         return None

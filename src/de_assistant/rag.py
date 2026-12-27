@@ -1,9 +1,11 @@
 from dataclasses import dataclass
 
-from de_assistant.grounding import grounded_answer
+from de_assistant.config import settings
+from de_assistant.grounding import citation_accounted_answer, grounded_answer
 from de_assistant.llm.client import LLMClient
 from de_assistant.llm.prompts import (
     EXTRACTIVE_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
     build_user_prompt,
 )
 from de_assistant.retrieval.context import (
@@ -77,7 +79,9 @@ class RAGService:
         try:
             answer = self.llm.generate(
                 prompt=prompt,
-                system=EXTRACTIVE_SYSTEM_PROMPT,
+                system=EXTRACTIVE_SYSTEM_PROMPT
+                if settings.grounding_mode == "strict"
+                else SYSTEM_PROMPT,
             )
         except Exception as exc:
             raise ServiceUnavailableError(
@@ -92,7 +96,10 @@ class RAGService:
                 "Ollama) or use another model."
             )
 
-        grounded = grounded_answer(question, answer, context)
+        if settings.grounding_mode == "strict":
+            grounded = grounded_answer(question, answer, context)
+        else:
+            grounded = citation_accounted_answer(answer, context)
         if grounded is None:
             return RAGResponse(answer=NO_EVIDENCE_ANSWER, sources=[])
         text, sources = grounded
