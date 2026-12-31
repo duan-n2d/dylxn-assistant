@@ -1,6 +1,7 @@
 """Bring the local Qdrant and SQLite indexes in line with the knowledge files."""
 
 import json
+import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +11,12 @@ from qdrant_client import QdrantClient
 
 from de_assistant.ingestion.corpus import Corpus
 from de_assistant.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL, embed_documents
-from de_assistant.retrieval.keyword_store import DEFAULT_FTS_DB, index_chunks, read_chunks
+from de_assistant.retrieval.keyword_store import (
+    DEFAULT_FTS_DB,
+    begin_sync,
+    index_chunks,
+    read_chunks,
+)
 from de_assistant.retrieval.vector_store import (
     DEFAULT_COLLECTION,
     chunk_payload,
@@ -90,9 +96,11 @@ def sync_index(
     rebuild = rebuild or get_embedding_model_name(client) != embedding_model
     stored = read_payloads(client)
 
-    # SQLite is written last, so after an interrupted rebuild it still has the
-    # chunks Qdrant lost. Where both have a chunk, Qdrant is the newer one.
-    retained = _last_good_chunks(corpus, [*read_chunks(db_path), *stored.values()])
+    # Never merge interrupted Qdrant batches into a committed file. If this was
+    # the file's first build, there may be no complete version to retain.
+    # Legacy vector-only stores have no keyword database or sync marker.
+    previous = read_chunks(db_path) if db_path.is_file() else stored.values()
+    retained = _last_good_chunks(corpus, previous)
     wanted = {make_point_id(chunk.id): chunk_payload(chunk) for chunk in corpus.chunks} | retained
 
     changed = [
@@ -103,15 +111,21 @@ def sync_index(
     # Texts of similar length share a batch, which keeps padding (wasted CPU) low.
     pending = sorted(wanted if rebuild else changed, key=lambda i: len(wanted[i]["content"]))
 
+    if len(wanted) != len(corpus.chunks) + len(retained):
+        raise ValueError("Duplicate chunk identity; refusing to overwrite evidence.")
+    size = None
     for start in range(0, len(pending), EMBED_BATCH):
         batch = [wanted[point_id] for point_id in pending[start : start + EMBED_BATCH]]
         vectors = embed([payload["content"] for payload in batch])
 
-        if start == 0 and rebuild:
-            # Only now: a model that fails to load must not cost the old index.
-            drop_collection(client)
-            create_collection(client, vector_size=len(vectors[0]), embedding_model=embedding_model)
-        elif start == 0 and len(vectors[0]) != _vector_size(client):
+        if len(vectors) != len(batch) or not vectors[0]:
+            raise ValueError("Missing embeddings in batch.")
+        size = size or len(vectors[0])
+        if any(
+            len(v) != size or not all(math.isfinite(x) for x in v) or not any(v) for v in vectors
+        ):
+            raise ValueError("Invalid embedding in batch.")
+        if start == 0 and not rebuild and size != _vector_size(client):
             return sync_index(
                 client,
                 corpus,
@@ -121,13 +135,20 @@ def sync_index(
                 rebuild=True,
             )
 
+        if start == 0:
+            begin_sync(db_path)
+            if rebuild:
+                drop_collection(client)
+                create_collection(client, vector_size=size, embedding_model=embedding_model)
         upsert_payloads(client, batch, vectors)
 
     stale = [point_id for point_id in stored if point_id not in wanted]
-    if not rebuild:
+    if not rebuild and stale:
+        if not pending:
+            begin_sync(db_path)
         delete_points(client, stale)
 
-    index_chunks(list(wanted.values()), db_path)
+    index_chunks(list(wanted.values()), db_path, complete_sync=True)
 
     added = sum(point_id not in stored for point_id in wanted)
     return SyncReport(

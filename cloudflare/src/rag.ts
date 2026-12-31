@@ -54,13 +54,21 @@ export function buildGroundedContext(chunks: Retrieved[], maxChars: number) {
     const header=`[Source ${sources.length+1}]\nTitle: ${chunk.title}\nSection: ${chunk.heading||'Root'}\nSource: ${chunk.source}\n\n`
     const room=remaining-sep.length-header.length
     if (room < Math.min(72, text.length)) continue
-    const included=text.slice(0,room).trimEnd()
+    let included=text
+    if(text.length>room){
+      let end=0
+      for(const match of text.matchAll(/(?<=[.!?])(?=\s)|(?=\r?\n)/g)){
+        if(match.index>room)break
+        end=match.index
+      }
+      included=text.slice(0,end).trimEnd()
+    }
     if (!included) continue
     sections.push(sep+header+included)
     remaining-=sep.length+header.length+included.length
     usedChunkIds.push(chunk.chunk_id)
     bodies.push(included)
-    sources.push({title:chunk.title,heading:chunk.heading,source:chunk.source,score:chunk.score,excerpt:included.slice(0,400)})
+    sources.push({title:chunk.title,heading:chunk.heading,source:chunk.source,score:chunk.score,excerpt:included})
   }
   return {context:sections.join(''),sources,usedChunkIds,bodies}
 }

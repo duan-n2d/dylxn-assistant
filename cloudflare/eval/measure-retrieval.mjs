@@ -47,3 +47,5 @@ for (const set of ['all','calibration','holdout','validation']){
 }
 for (const x of results.filter(x=>!x.afterOk)) console.log('MISS',JSON.stringify(x))
 if(process.argv.includes('--details'))for(const x of results)console.log(JSON.stringify(x))
+
+if(!results.length||results.some(x=>!x.afterOk))process.exitCode=1

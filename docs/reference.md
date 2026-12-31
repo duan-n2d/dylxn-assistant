@@ -41,11 +41,13 @@ mappings:
   spreadsheet). A row with more or fewer cells than the header rejects the file, because its values
   would end up under the wrong column. When the header itself contains a second delimiter, for example
   `Name;Value (kg, m)`, add the `sep=` line: a broken row could otherwise make the wrong one fit. A
-  single row longer than 1,800 characters is cut, and only its first part has all the column names.
+  rendered row longer than 1,800 characters or a table expanding beyond 8 million characters
+  rejects the file to preserve column labels.
 
 Do not put files with passwords or keys in `knowledge/`. The index is local, but retrieved text is part
 of the prompt, so a hosted `LLM_PROVIDER` receives it. `scripts/build_cloudflare_index.py` uploads
-Markdown files only.
+Markdown files only. Linked files and local directory junctions are excluded. Markdown frontmatter
+aliases are rejected to prevent repeated expansion. Keep the knowledge root trusted.
 
 ## Build the index
 
@@ -64,7 +66,10 @@ This updates two generated indexes, both rebuildable and git-ignored:
 
 The build is incremental. It compares the chunks with what Qdrant already holds, embeds the new and
 changed ones, and deletes the ones whose file or section is gone. A run with no changes does not load
-the embedding model. An interrupted run continues where it stopped. Everything is embedded again when
+the embedding model. After an interruption during vector changes,
+local Retriever requests fail until a successful rerun commits the keyword rows and clears
+the sync marker. If a file becomes unreadable during recovery, its last committed SQLite
+copy takes precedence over partial vector batches. Everything is embedded again when
 the index was built with another embedding model or by a version that did not record the model.
 
 Stop the API first: the embedded Qdrant allows one process at a time, and the API reads the index when
@@ -130,32 +135,34 @@ silently lowering the scores.
 
 ## API
 
+Use an independent private machine token in both client and server environments.
+Generate at least 32 random bytes encoded as printable ASCII. Keep this server private.
+
 ```bash
-uv run uvicorn de_assistant.api.main:app --reload --host 0.0.0.0 --port 8000
+uv run uvicorn de_assistant.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 | Endpoint | Description |
 |---|---|
 | `GET /health` | `{"status": "ok"}` |
-| `POST /ask` | body `{"question": "..."}` → `{"answer": "...", "sources": [{title, heading, source, score}]}` |
+| `POST /ask` | body `{"question": "..."}` → `{"answer": "...", "sources": [{title, heading, source, score, chunk_id, excerpt}]}` |
 | `GET /docs` | Swagger UI |
 
 ```bash
 curl -X POST http://localhost:8000/ask \
+  -H "Authorization: Bearer $APP_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"question":"What is the difference between OLTP and OLAP?"}'
 ```
 
-With `LLM_PROVIDER=mock` (the default) the answer is a fixed mock string; the sources are real
-retrieval results.
+The default mock has no citation. It exercises abstention with an empty source list.
+Only cited excerpts are returned for accepted answers.
 
-`/ask` responses:
-
-| Status | When |
+| Status | Meaning |
 |---|---|
-| 200 | An answer. When retrieval returns no chunk at all, a fixed bilingual "nothing found" answer with empty `sources`, without calling the LLM |
-| 401 | `APP_TOKEN` is set and the request does not carry it |
-| 503 | The LLM provider or one of the two indexes is unavailable, or the LLM returned an empty answer. `detail` says what to check; the original error is only in the server log |
+| 200 | Answer or bilingual abstention. No generation when no evidence fits. |
+| 401 | Missing or incorrect API bearer credential |
+| 503 | Missing or invalid APP_TOKEN, unavailable index or model, or empty or explicitly truncated generation |
 
 A failed provider is never replaced by another one: the prompt contains your documents, so where it is
 sent is decided only by the settings.

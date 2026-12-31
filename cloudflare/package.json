@@ -1,20 +1,27 @@
-﻿{
+{
   "name": "dylxn-assistant",
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "npm run typecheck && node ops/check-bundle.mjs && npm run check:preview",
+    "check:preview": "node ops/check-bundle.mjs --preview",
+    "preview": "node ops/preview.mjs --upload",
     "typecheck": "tsc --noEmit",
     "dev": "wrangler dev",
     "db:migrate:remote": "wrangler d1 migrations apply dylxn_assistant --remote",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "jose": "6.3.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261128.1",
+    "miniflare": "5.20261127.0-beta",
     "typescript": "^7.0.2",
-    "wrangler": "^4.169.0"
+    "wrangler": "4.169.0"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }

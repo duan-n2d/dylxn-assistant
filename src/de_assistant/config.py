@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     ollama_timeout: float = 600.0
     ollama_num_predict: int = 256
     context_max_chars: int = 12000
+    # Citation accounting by default; narrow literal extraction is experimental.
+    grounding_mode: Literal["citation", "strict"] = "citation"
 
     # OpenAI-compatible provider (LLM_PROVIDER=openai): Gemini, Groq, OpenRouter...
     openai_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -33,7 +35,7 @@ class Settings(BaseSettings):
     cloudflare_embedding_model: str = "@cf/baai/bge-m3"
     cloudflare_llm_model: str = "@cf/google/gemma-4-26b-a4b-it"
 
-    # When set, /ask requires "Authorization: Bearer <token>"; /health stays open.
+    # FastAPI /ask requires "Authorization: Bearer <token>"; /health stays open.
     app_token: str = ""
 
     model_config = SettingsConfigDict(

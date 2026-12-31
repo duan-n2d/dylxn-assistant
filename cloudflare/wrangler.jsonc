@@ -4,6 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Public shell only. No Preview bindings, credentials or model access.
+  "previews": {
+    "vars": {},
+    "observability": { "enabled": false }
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -14,6 +19,7 @@
   ],
   "vectorize": [{ "binding": "VECTORIZE", "index_name": "dylxn-knowledge" }],
   "ai": { "binding": "AI" },
+  "secrets": { "required": ["OWNER_ACCESS", "OWNER_PIN"] },
   "vars": {
     // Must match what scripts/build_cloudflare_index.py used to build the index.
     "EMBEDDING_MODEL": "@cf/baai/bge-m3",

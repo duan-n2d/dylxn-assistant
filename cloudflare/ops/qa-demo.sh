@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-npm run typecheck
+npm run build
 node ops/demo-config.mjs test
 out="$(mktemp -d)"
 trap 'rm -rf -- "$out"' EXIT

@@ -89,3 +89,8 @@ test('valid Vietnamese terminology is not forced to match a single spelling',()=
   })
   assert.ok(indirect.some(x=>x.startsWith('fact lacks')))
 })
+
+test('a web outage cannot receive refusal credit',()=>{
+  const errors=check('unsupported-related-moc-owner',b=>{b.web={state:'unavailable'}})
+  assert.match(errors.join(' '),/incomplete retrieval/)
+})

@@ -34,6 +34,8 @@ export function validateResources(config) {
       config.vars?.KNOWLEDGE_RELEASES !== '1' ||
       config.workers_dev !== true || config.preview_urls !== false ||
       config.route != null || config.routes != null || config.env != null ||
+      JSON.stringify(config.secrets?.required) !== JSON.stringify(['OWNER_ACCESS', 'OWNER_PIN']) ||
+      ['OWNER_PIN', 'OWNER_ACCESS', 'LOCAL_DEVELOPMENT'].some(k => k in config.vars) ||
       config.triggers != null) {
     throw envError('Worker, D1, Vectorize or bindings')
   }
@@ -58,6 +60,8 @@ function selfTest() {
     {...template, d1_databases: [...template.d1_databases, {binding: 'EXTRA'}]},
     {...template, vectorize: [{binding: 'VECTORIZE', index_name: 'dylxn-knowledge'}]},
     {...template, vars: {...template.vars, KNOWLEDGE_RELEASES: '0'}},
+    {...template, secrets: {}},
+    {...template, vars: {...template.vars, LOCAL_DEVELOPMENT:'1'}},
     {...template, env: {production: {}}},
     {...template, routes: ['example.invalid/*']},
   ]) {

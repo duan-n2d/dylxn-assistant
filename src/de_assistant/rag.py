@@ -1,7 +1,10 @@
 from dataclasses import dataclass
 
+from de_assistant.config import settings
+from de_assistant.grounding import citation_accounted_answer, grounded_answer
 from de_assistant.llm.client import LLMClient
 from de_assistant.llm.prompts import (
+    EXTRACTIVE_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
     build_user_prompt,
 )
@@ -15,8 +18,8 @@ from de_assistant.retrieval.retriever import (
 )
 
 NO_EVIDENCE_ANSWER = (
-    "Kho kiến thức không có nội dung nào liên quan đến câu hỏi này.\n"
-    "The knowledge base has nothing related to this question."
+    "Kho kiến thức không có đủ bằng chứng trực tiếp để trả lời câu hỏi này.\n"
+    "The knowledge base has insufficient direct evidence to answer this question."
 )
 
 
@@ -65,6 +68,8 @@ class RAGService:
             return RAGResponse(answer=NO_EVIDENCE_ANSWER, sources=[])
 
         context: Context = build_context(chunks)
+        if not context.sources:
+            return RAGResponse(answer=NO_EVIDENCE_ANSWER, sources=[])
 
         prompt = build_user_prompt(
             question=question,
@@ -74,7 +79,9 @@ class RAGService:
         try:
             answer = self.llm.generate(
                 prompt=prompt,
-                system=SYSTEM_PROMPT,
+                system=EXTRACTIVE_SYSTEM_PROMPT
+                if settings.grounding_mode == "strict"
+                else SYSTEM_PROMPT,
             )
         except Exception as exc:
             raise ServiceUnavailableError(
@@ -82,14 +89,18 @@ class RAGService:
                 "running and that the model name is correct."
             ) from exc
 
-        if not (answer or "").strip():
+        if not isinstance(answer, str) or not answer.strip():
             raise ServiceUnavailableError(
                 "The language model returned an empty answer. A reasoning model can use up its "
                 "output token limit before it answers; raise the limit (OLLAMA_NUM_PREDICT for "
                 "Ollama) or use another model."
             )
 
-        return RAGResponse(
-            answer=answer,
-            sources=context.sources,
-        )
+        if settings.grounding_mode == "strict":
+            grounded = grounded_answer(question, answer, context)
+        else:
+            grounded = citation_accounted_answer(answer, context)
+        if grounded is None:
+            return RAGResponse(answer=NO_EVIDENCE_ANSWER, sources=[])
+        text, sources = grounded
+        return RAGResponse(answer=text, sources=sources)

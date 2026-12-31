@@ -1,11 +1,18 @@
 import json
+from contextlib import closing
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from de_assistant import cloudflare
 from de_assistant.config import settings
 from de_assistant.retrieval.embeddings import embed_query
-from de_assistant.retrieval.keyword_store import build_match_query, keyword_search
+from de_assistant.retrieval.keyword_store import (
+    DEFAULT_FTS_DB,
+    build_match_query,
+    check_sync,
+    get_connection,
+    keyword_search,
+)
 from de_assistant.retrieval.vector_store import get_client, search
 
 RetrievalMode = Literal["hybrid", "semantic", "keyword"]
@@ -163,6 +170,10 @@ class Retriever:
         self,
         query: str,
     ) -> list[RetrievedChunk]:
+        if self.backend == "local" and self.mode == "semantic" and DEFAULT_FTS_DB.is_file():
+            # Hybrid and keyword modes check the same marker in keyword_search.
+            with closing(get_connection(DEFAULT_FTS_DB)) as connection:
+                check_sync(connection)
         semantic = self._semantic_candidates(query) if self.mode in ("hybrid", "semantic") else []
         keyword = self._keyword_candidates(query) if self.mode in ("hybrid", "keyword") else []
 

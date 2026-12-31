@@ -180,3 +180,38 @@ def evaluate(
         for lang in sorted({r.lang for r in results})
     }
     return summary, results
+
+
+def verified_local_chunks(client, root: Path, db_path: Path = Path("data/knowledge_fts.db")):
+    """Reject incomplete/stale local indexes before reporting scores or calling a model."""
+    from contextlib import closing
+
+    from de_assistant.ingestion.corpus import load_corpus
+    from de_assistant.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL
+    from de_assistant.retrieval.keyword_store import check_sync, get_connection, read_chunks
+    from de_assistant.retrieval.vector_store import (
+        chunk_payload,
+        get_embedding_model_name,
+        make_point_id,
+        read_payloads,
+    )
+
+    corpus = load_corpus(root)
+    if not corpus.chunks or corpus.failures:
+        raise ValueError("Evaluation requires a nonempty, fully readable corpus.")
+    if not db_path.is_file() or get_embedding_model_name(client) != DEFAULT_EMBEDDING_MODEL:
+        raise ValueError("Missing local index or unexpected embedding model.")
+    with closing(get_connection(db_path)) as connection:
+        check_sync(connection)
+    expected = {make_point_id(c.id): chunk_payload(c) for c in corpus.chunks}
+    rows = read_chunks(db_path)
+    if (
+        len(expected) != len(corpus.chunks)
+        or len(rows) != len(expected)
+        or {make_point_id(r["chunk_id"]): r for r in rows} != expected
+        or read_payloads(client) != expected
+    ):
+        raise ValueError(
+            "Local indexes disagree with the current corpus. Rebuild before evaluation."
+        )
+    return corpus.chunks

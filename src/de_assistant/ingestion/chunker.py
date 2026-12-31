@@ -79,6 +79,8 @@ def chunk_documents(
     """
     Convert parsed Documents into retrieval-friendly chunks.
     """
+    if max_chars <= 0 or not 0 <= overlap_chars < max_chars:
+        raise ValueError("Chunk size must be positive and greater than overlap.")
     chunks: list[Chunk] = []
     # A file can repeat a heading (e.g. several "Grain" subsections). Without a
     # suffix those sections share a chunk id and overwrite each other in Qdrant.
@@ -103,6 +105,7 @@ def chunk_documents(
         seen_sections[(document.source, name)] = occurrence
         used_sections.add((document.source, section))
 
+        hard_split = any(len(block.strip()) > max_chars for block in document.content.split("\n\n"))
         for index, content in enumerate(pieces):
             chunk_id = f"{document.source}:{section}:{index}"
 
@@ -114,6 +117,8 @@ def chunk_documents(
                 "chunk_index": index,
             }
 
+            if hard_split:
+                metadata["hard_split"] = True
             chunks.append(
                 Chunk(
                     id=chunk_id,
