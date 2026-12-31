@@ -15,23 +15,68 @@ npm ci
 bash ops/qa-demo.sh
 ```
 
-The dry run uses a checked-in configuration with placeholder Cloudflare IDs and
-a temporary home directory in a cleared environment. It only bundles code.
+The demo dry run uses placeholder Cloudflare IDs and a temporary home directory
+in a cleared environment. The build also runs the binding-free Preview check below.
 Tests and evaluations are passed the absolute bundle path. See the separately
 labeled live QA checklist for checks that require a real demo.
 
-## Keep Cloudflare Git builds out of this release path
+## Workers Builds for branch previews
 
-GitHub Actions is the PR test gate. In the Git-connected legacy Worker’s
-Cloudflare **Settings → Build**, turn off automatic preview and production
-branch builds so neither the PR nor a merge can bypass the manual demo gate.
-This is a dashboard setting, not something merging this file applies.
-Check the Worker name before editing; do not change the isolated demo or
-Learning OS settings.
+The 27 December log shows dependency detection at the repository root running
+`uv sync` for the Python project (including Torch/CUDA). The subsequent unpinned
+Wrangler 4.177.0 invocation failed on the missing `previews` block. The Worker
+package, lockfile and `wrangler.jsonc` are all under `cloudflare/`. GitHub's
+Worker job already uses that directory. It cannot set the Workers Builds root.
 
-If isolated previews are introduced later, point their build root at
-`cloudflare/` and configure their own `previews` bindings and secrets, never
-production D1 or Vectorize.
+For the Git-connected **dylxn-assistant** Worker, verify these settings under
+**Workers & Pages → dylxn-assistant → Settings → Build**. These are required
+dashboard values. A commit does not apply them. Leave the separate `assistant`
+demo, Learning OS, GitHub branch protections and required checks intact.
+
+| Setting | Value |
+|---|---|
+| Root directory (relative to repository) | `cloudflare` |
+| Build variables | `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1` |
+| Build command | `npm ci --include=dev && npm run build` |
+| Preview command (non-production branch deploy command) | `npm run preview` |
+| Branch builds | Keep branch checks enabled. Reserve `main` for production. |
+
+Keep production publishing out of this integration. Use a validation-only
+command such as `npm run check:preview` if a production command is required.
+Do not use a deploy, versions upload, migration, or package runner that can
+download Wrangler. The preview command **uploads** and belongs only in the
+non-production field after approval. It needs the platform-provided
+`WORKERS_CI_BRANCH` and rejects `main`. Never supply application credentials
+to the build or share a production deploy token with branch code.
+
+### What the check proves
+
+From `cloudflare/`, `npm run check:preview` uses Wrangler **4.169.0** from
+`npm ci` to parse the actual config. [Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)
+has separate variables and storage. The script rejects changes to the empty
+Preview environment and copies only the reviewed entry point, Worker name,
+compatibility settings and Preview options to a temporary config. It never
+copies the production binding or secret declarations. This Wrangler has no
+`preview --dry-run`. The local check runs `deploy --dry-run` on that restricted
+config and tests the bundle in Miniflare/workerd with no bindings and blocked
+outbound fetches. The same check runs in `npm run build` and hence in Worker CI.
+
+For remote previews the script uses the package-local Wrangler with
+`preview --ignore-base-config` and a fresh name per build. Updating an existing
+Preview can retain secrets from its last deployment. Expect a new URL each
+time and account for old Previews in the retention policy. Keep Preview base
+settings empty. Never attach D1, Vectorize, queues, AI, bearer tokens, owner
+secrets, a development flag or a default PIN. No login bypass, session writes,
+ingestion or model calls are part of a Preview. For working login or answers,
+use a separately approved staging Worker with verified isolated resources,
+its own Access policy and secrets, migrations and synthetic test data.
+
+**Remote verification remains pending.** Require a hosted check for the exact
+reviewed SHA. Confirm the install starts in `cloudflare/`, skips Python and
+uses the lockfile, and the separate Preview step succeeds with no bindings.
+Verify the public shell and health return 200 and same-origin, well-formed
+requests to `POST /session`, `GET /models`, `POST /ask` and `POST /logout`
+return 503 without a cookie. Keep a failed or missing check blocking.
 
 ## Manually deploy code only
 

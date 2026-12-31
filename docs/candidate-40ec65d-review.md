@@ -109,8 +109,9 @@ preparation step reads the repository corpus and was excluded with the two corpu
 
 ## Release blockers
 
-Obtain the redacted hosted build phase and first error for the reviewed SHA, or
-confirm the legacy automatic build is disabled. Run clean CI on the amended SHA.
+For the 27 December build failure, see the
+[Workers Builds instructions](../cloudflare/ops/RELEASES.md#workers-builds-for-branch-previews).
+Require the hosted branch check and clean CI on the amended SHA.
 Before any production approval, validate [Access and secret configuration](../cloudflare/README.md#owner-login),
 key rotation, migration 0007 and a verified knowledge release on a separate staging target.
 Check actual browser cookies, redirects, logout, throttling and expiry there. Run an

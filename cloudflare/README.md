@@ -53,13 +53,16 @@ establish semantic support. Independent verification has its own passed status.
 
 ## Build and release
 
-The package root is cloudflare/. Use Node 24, npm ci, then npm run build for a
-typecheck and temporary Wrangler dry run with placeholder IDs. The legacy
-[workflow](../.github/workflows/deploy.yml) is manual and plan-only.
-Follow the [isolated release controls](ops/RELEASES.md) for the separate demo.
-The build command cannot disable a separately configured Git-connected upload.
-Keep automatic builds off for legacy targets. Never reuse production bindings
-for previews.
+Use Node 24 from the Worker package root, `cloudflare/`. Run `npm ci --include=dev`
+then `npm run build` for type checking, the placeholder demo dry run and
+`npm run check:preview`. The latter checks the binding-free Preview locally
+with locked Wrangler and workerd. Only the shell and health check are public.
+Valid same-origin requests to protected routes should return 503.
+
+See [Workers Builds settings](ops/RELEASES.md#workers-builds-for-branch-previews)
+for the separate **remote** Preview command. Keep PR checks in place. The legacy
+[workflow](../.github/workflows/deploy.yml) remains manual and plan-only.
+The [demo release](ops/RELEASES.md#manually-deploy-code-only) has its own gate.
 
 ## Hybrid mode (this machine, Cloudflare backends)
 
