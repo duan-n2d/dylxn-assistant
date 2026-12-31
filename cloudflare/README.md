@@ -12,35 +12,54 @@ A Worker (Hono, TypeScript) that answers questions over the same `knowledge/` no
 Retrieval is identical (OR-ed keyword terms, hybrid fusion by RRF, k=60), but the embedding models differ, so
 the indexes are not interchangeable and scores are not comparable with the local ones.
 
-Endpoints: `GET /` (small page), `GET /health`, `POST /ask` with `{"question": "..."}`.
-If the Worker has an `APP_TOKEN` secret, `/ask` needs `Authorization: Bearer <token>`.
+## Owner login
 
-## One-time setup (already done for this repo's account)
+The shell and health endpoint are public. The PIN form appears only after the Worker
+verifies an owner assertion. Protect the entire site with a dedicated owner-only
+Cloudflare Access policy and disable bypass routes. Every protected request also
+requires a valid Cf-Access-Jwt-Assertion at the Worker. A raw identity header, an
+old app token, a session cookie alone and old invite links grant no access.
 
-```bash
-cd cloudflare && npm install
-npx wrangler login
-npx wrangler d1 create dylxn_assistant          # copy database_id into wrangler.jsonc
-npx wrangler vectorize create dylxn-knowledge --dimensions=1024 --metric=cosine
-npm run db:migrate:remote
-```
+Before rollout, apply migration 0007_owner.sql after earlier migrations to the
+intended isolated D1 database. Configure these two runtime secrets privately.
 
-## Deploy
+- **OWNER_ACCESS** holds a JSON object with fields **origin** (exact HTTPS
+  origin without a trailing slash), **issuer** (https://<team>.cloudflareaccess.com),
+  **audience** (dedicated application AUD), **subject** (owner sub), **email** (exact
+  owner identity), and **jwk** (an object containing the trusted public RSA verification
+  key with kid, kty, n and e). Obtain pins through trusted administration. Never use
+  a request's key or a private key. Verify the expected type=app and RS256 assertions
+  with real Access before release. Tokens must have iat and exp and be at most 24 hours
+  old. Rotate the pinned key when Access rotates. An unknown key blocks login.
+- **OWNER_PIN** is a private, independently chosen random four-character ASCII digit
+  string. Leading zeros count. There is no default. Never put it in tracked files,
+  public variables, links, logs or browser storage. The reserved development value
+  1991 requires LOCAL_DEVELOPMENT=1 and an exact HTTPS localhost or 127.0.0.1 origin.
+  Even that path requires a valid signed owner assertion. Use synthetic identities
+  and isolated storage for tests.
 
-Automatic: add the repository secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit, D1 Edit, Vectorize Edit,
-Workers AI Read), `CLOUDFLARE_ACCOUNT_ID`, and optionally `APP_TOKEN`. Every push to `main` runs
-[deploy.yml](../.github/workflows/deploy.yml): migrate D1, deploy the Worker, then reload the index.
+POST /session accepts JSON with a string pin. Only five attempts, successful or
+unsuccessful, are admitted before a one-hour quiet period per D1 database. A new
+login replaces the previous session. GET /models and POST /ask require both the
+owner assertion and the Secure, HttpOnly, SameSite=Strict host cookie. Sessions
+expire after 30 minutes or at the login assertion's expiry, whichever comes first.
+POST /logout revokes the session in D1. Every POST needs a matching Origin and
+application/json. Sign in independently on each device. The old pairing route
+has been removed. Missing configuration or inaccessible auth storage blocks access.
 
-Manual:
+Standard model responses marked verification=citation_only have checked citation
+references and compacted excerpts. The legacy grounded boolean alone cannot
+establish semantic support. Independent verification has its own passed status.
 
-```bash
-cd cloudflare && npm run deploy
-# from the repo root, with CLOUDFLARE_* set in .env:
-uv run python scripts/build_cloudflare_index.py
-```
+## Build and release
 
-Re-run the index script whenever `knowledge/` changes or you change `EMBEDDING_MODEL`.
-Workers AI model names get renamed and retired; if `/ask` fails, check `npx wrangler ai models list`.
+The package root is cloudflare/. Use Node 24, npm ci, then npm run build for a
+typecheck and temporary Wrangler dry run with placeholder IDs. The legacy
+[workflow](../.github/workflows/deploy.yml) is manual and plan-only.
+Follow the [isolated release controls](ops/RELEASES.md) for the separate demo.
+The build command cannot disable a separately configured Git-connected upload.
+Keep automatic builds off for legacy targets. Never reuse production bindings
+for previews.
 
 ## Hybrid mode (this machine, Cloudflare backends)
 
@@ -51,8 +70,7 @@ Add `LLM_PROVIDER=cloudflare` to answer with Workers AI too, or keep `ollama` / 
 ### Demo model picker and access
 
 The default Cloudflare model uses the Workers AI binding; no provider API key
-is entered in the browser. A short-lived, single-use invite opens a cookie
-session. The old Bearer APP_TOKEN remains supported for API clients.
+is entered in the browser. Access requires the owner login above.
 
 Temporary named Gemini/OpenRouter profiles are stored only in the current tab.
 For durable options, set the Worker Secret MODEL_PROFILES to an array of
@@ -76,15 +94,6 @@ This measures the set of sources included in the prompt, not whether the
 LLM's answer is correct. The small sample is not a production benchmark.
 The demo enables the optional `RERANK_MODEL`; ambiguous or failed rerank
 results only use the conservative vector fallback.
-
-### Open Dylxn on another device
-
-In a signed-in browser, select **Mở trên thiết bị khác** and create a
-single-use link. Either copy it or choose the phone's share sheet; do not
-post it publicly. Open it on the other device and press **Mở phiên Dylxn**.
-The link lasts at most five minutes and the new device inherits the
-original session's expiration, rather than receiving a new seven days.
-The operation requires the signed-in browser's cookie (not an API token).
 
 ### Demo study library
 

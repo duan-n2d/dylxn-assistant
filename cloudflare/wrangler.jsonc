@@ -14,6 +14,7 @@
   ],
   "vectorize": [{ "binding": "VECTORIZE", "index_name": "dylxn-knowledge" }],
   "ai": { "binding": "AI" },
+  "secrets": { "required": ["OWNER_ACCESS", "OWNER_PIN"] },
   "vars": {
     // Must match what scripts/build_cloudflare_index.py used to build the index.
     "EMBEDDING_MODEL": "@cf/baai/bge-m3",

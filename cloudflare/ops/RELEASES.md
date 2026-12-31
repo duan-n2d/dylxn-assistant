@@ -91,8 +91,9 @@ the validation.
 - Do not treat the offline check as a live-model test. The eight separate
   Vietnamese holdout questions test paraphrases, scope, factual premises,
   exact sources, and uncertainty. To run on the already deployed demo, use
-  the existing app bearer credential in `DYLXN_DEMO_APP_TOKEN` (never commit
-  or print it) and run `node eval/capture-holdout.mjs capture.json kb-...`.
+  a current owner's CF_Authorization and __Host-dylxn cookie values injected
+  privately as DYLXN_DEMO_ACCESS_COOKIE and DYLXN_DEMO_SESSION_COOKIE.
+  Never print, persist or pass these in arguments. Run `node eval/capture-holdout.mjs capture.json kb-...`.
   This harness exits nonzero on a mismatch, reports omissions, validates the
   pinned release, and does not overwrite captures. A live capture on the
   running demo is not an assessment of bits not yet deployed. Keep it separate

@@ -3,7 +3,7 @@ import { buildGroundedContext, buildMatchQuery, fuse, SYSTEM_PROMPT, userPrompt,
 import { PAGE } from './page'
 import { normalizeStudyQuestion, primaryDefinition, verifiedDefinition } from './faq'
 import { studySearchQuery } from './search-query'
-import { citationNumbers, citeVerbatim, readAnswer } from './answer'
+import { citedAnswer, citeVerbatim, readAnswer } from './answer'
 import { rankWeb, retrieveWeb, saveWebEvidence, webRankingQuery } from './web'
 import { EVIDENCE_SYSTEM, evidencePacket, evidenceResponseFormat, renderEvidenceAnswer, validateEvidenceAnswer } from './evidence-answer'
 import { VERIFIER, SUPPORT_THRESHOLD, verificationInput, scoresFor } from './claim-verifier'
@@ -11,15 +11,13 @@ import { comparesVariants, directVariantContrast, scopeCuratedVariant } from './
 import { AskTrace } from './telemetry'
 import { expandGraph, isRelationshipQuestion } from './graph'
 import { RERANK_LIMIT, selectRelevant, type RelevanceScore } from './relevance'
-import { accessClaims, accessNonce, fromCookie, sessionAge, sessionCookie, signAccess } from './access'
+import { requireAccess, type AccessEnv } from './access'
+import { bodyLimit } from 'hono/body-limit'
 import { callExternal, savedProfiles, temporaryProfile } from './models'
 
-interface Env {
+interface Env extends AccessEnv {
   AI: { run(model: string, input: unknown): Promise<unknown> }
   VECTORIZE: VectorizeIndex
-  DB: D1Database
-  APP_TOKEN?: string
-  INVITE_SIGNING_KEY?: string
   MODEL_PROFILES?: string
   EMBEDDING_MODEL: string
   RERANK_MODEL?: string
@@ -56,14 +54,6 @@ const lexicalTable=(active:Snapshot|null)=>active?'kb_fts_'+active.id.slice(3):'
 
 const app = new Hono<{ Bindings: Env }>()
 
-function safeEqual(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a)
-  const y = new TextEncoder().encode(b)
-  let diff = x.length ^ y.length
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0)
-  return diff === 0
-}
-
 app.use('*', async (c, next) => {
   await next()
   c.header('Cache-Control', 'no-store')
@@ -75,59 +65,10 @@ app.get('/', (c) => {
   c.header('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
   return c.html(PAGE.replace('<script>', `<script nonce="${nonce}">`).replace('<style>', `<style nonce="${nonce}">`))
 })
-app.get('/health', (c) => c.json({ status: 'ok', ui: 'curated-contrast-extract-v27' }))
+app.get('/health', (c) => c.json({ status: 'ok', ui: 'owner-pin-v28' }))
 
-app.post('/session', async (c) => {
-  if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
-  const key=c.env.INVITE_SIGNING_KEY
-  if (!key) return c.json({detail:'Chưa bật đăng nhập.'},503)
-  const body=await c.req.json<{invite?:unknown}>().catch(() => ({invite:undefined}))
-  const claims=typeof body.invite==='string'
-    ? (await accessClaims(key,body.invite,'login')??await accessClaims(key,body.invite,'pair')) : null
-  if (!claims) return c.json({detail:'Link đăng nhập không hợp lệ hoặc đã hết hạn.'},401)
-  const ttl=claims.sessionUntil===null ? sessionAge : Math.min(sessionAge,claims.sessionUntil-Math.floor(Date.now()/1000))
-  if(ttl<=0)return c.json({detail:'Link đăng nhập đã hết hạn.'},401)
-  const used=await c.env.DB.prepare('INSERT OR IGNORE INTO used_demo_invites(nonce) VALUES (?)').bind(claims.nonce).run()
-  if (!used.meta.changes) return c.json({detail:'Link đăng nhập đã dùng.'},401)
-  c.header('Set-Cookie',sessionCookie(await signAccess(key,'session',ttl,claims.sessionUntil??undefined),ttl))
-  return c.json({ok:true})
-})
-app.post('/pair', async (c) => {
-  const origin=new URL(c.req.url).origin
-  if(c.req.header('Origin')!==origin)return c.json({detail:'Yêu cầu không hợp lệ.'},403)
-  const key=c.env.INVITE_SIGNING_KEY
-  const current=await accessClaims(key,fromCookie(c.req.header('Cookie')??''),'session')
-  if(!key||!current)return c.json({detail:'Cần đăng nhập trên thiết bị này trước.'},401)
-  const now=Math.floor(Date.now()/1000)
-  const expiresIn=Math.min(300,current.expiresAt-now)
-  if(expiresIn<15)return c.json({detail:'Phiên hiện tại sắp hết hạn. Hãy đăng nhập lại.'},401)
-  const row=await c.env.DB.prepare(`
-    INSERT INTO demo_pair_issued(session_nonce,issued_at) VALUES (?,?)
-    ON CONFLICT(session_nonce) DO UPDATE SET issued_at=excluded.issued_at
-    WHERE demo_pair_issued.issued_at<=excluded.issued_at-60
-  `).bind(current.nonce,now).run()
-  if(!row.meta.changes)return c.json({detail:'Chờ một phút trước khi tạo link mới.'},429)
-  const token=await signAccess(key,'pair',expiresIn,current.expiresAt)
-  return c.json({url:origin+'/#mo='+token,expiresIn})
-})
-app.post('/logout', (c) => {
-  if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
-  c.header('Set-Cookie',sessionCookie('',0))
-  return c.json({ok:true})
-})
-const requireAccess = async (c: import('hono').Context<{Bindings:Env}>, next: import('hono').Next) => {
-  const origin=c.req.header('Origin')
-  if (origin && origin!==new URL(c.req.url).origin) return c.json({detail:'Yêu cầu không hợp lệ.'},403)
-  const token=c.env.APP_TOKEN
-  if (!token&&!c.env.INVITE_SIGNING_KEY) return c.json({detail:'Demo chưa được cấu hình.'},503)
-  if (!((token && safeEqual(c.req.header('Authorization')??'', 'Bearer '+token)) ||
-    await accessNonce(c.env.INVITE_SIGNING_KEY,fromCookie(c.req.header('Cookie')??''),'session'))) {
-    return c.json({detail:'Bạn cần mở link đăng nhập riêng trước khi hỏi.'},401)
-  }
-  await next()
-}
-app.use('/ask',requireAccess)
-app.use('/models',requireAccess)
+app.post('/session', bodyLimit({maxSize: 128, onError: c => c.json({detail:'PIN quá dài.'}, 413)}))
+app.use('*', requireAccess)
 app.get('/models',(c)=>c.json({graphTrial:c.env.GRAPH_MODE==='trial',webDocs:c.env.WEB_DOCS==='1',models:[
   {id:'cloudflare',name:'Cloudflare · Gemma (mặc định)',provider:'cloudflare',model:c.env.LLM_MODEL},
   ...savedProfiles(c.env.MODEL_PROFILES).map(({id,name,provider,model})=>({id,name,provider,model})),
@@ -172,7 +113,7 @@ async function keywordCandidates(env: Env, question: string, limit: number, acti
 
 app.post('/ask', async (c) => {
   const body = await c.req.json<{ question?: unknown; modelId?: unknown; custom?: unknown; graph?: unknown; fastCurated?: unknown }>().catch(() => ({ question: undefined, modelId: undefined, custom: undefined, graph: undefined, fastCurated: undefined }))
-  const question = typeof body.question === 'string' ? body.question.trim() : ''
+  const question = typeof body?.question === 'string' ? body.question.trim() : ''
   if (!question || question.length > 2000) return c.json({ detail: 'question is required (max 2000 chars)' }, 422)
 
   const modelId=body.modelId ?? 'cloudflare'
@@ -330,10 +271,7 @@ app.post('/ask', async (c) => {
       if(scores.some(p=>p<SUPPORT_THRESHOLD))return reference('verify_unsupported')
       verification='passed'
     }
-    const rendered='claims' in result?renderEvidenceAnswer(result.claims,web.sources,packet!.passages):{
-      answer:result.answer,sources:web.sources,
-      sourceIds:citationNumbers(result.answer),
-    }
+    const rendered='claims' in result?renderEvidenceAnswer(result.claims,web.sources,packet!.passages):citedAnswer(result.answer,web.sources)
     const ids=new Set(rendered.sourceIds.map(i=>web.usedChunkIds[i-1]))
     const cited=selection.filter(x=>ids.has(x.chunk_id))
     const write=await trace.run('web_save',1300,()=>saveWebEvidence(c.env.DB,cited),300)
@@ -386,7 +324,8 @@ app.post('/ask', async (c) => {
       grounded:false,reason:strong?'reference_only':'unverified',check:verified.check,sources:strong?sources.slice(0,1):[],
     },200,(strong?'reference_only':'unverified')+'_'+verified.check)
   }
-  return output({answer:verified.answer,grounded:true,sources},200,'grounded')
+  const cited=citedAnswer(verified.answer,sources)
+  return output({answer:cited.answer,grounded:true,verification:'citation_only',sources:cited.sources},200,'grounded')
 
 })
 

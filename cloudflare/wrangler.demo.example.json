@@ -46,8 +46,8 @@
   },
   "secrets": {
     "required": [
-      "APP_TOKEN",
-      "INVITE_SIGNING_KEY"
+      "OWNER_ACCESS",
+      "OWNER_PIN"
     ]
   }
 }

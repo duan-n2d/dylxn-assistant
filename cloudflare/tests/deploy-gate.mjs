@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,copyFileSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {spawnSync} from 'node:child_process'
 import test from 'node:test'
 
@@ -47,10 +48,36 @@ test('held-out grading rejects missing cases, changed release, unsupported citat
   assert.equal(gradeHoldout({cases:full.cases.slice(0,-1)},{release}).pass,7)
   assert.equal(gradeHoldout(full,{release:'kb-00000000000000cd'}).pass,0)
   assert.throws(()=>gradeHoldout({...full,cases:[...full.cases,full.cases[0]]},{release}),/duplicate/)
+  const incomplete=structuredClone(full)
+  const refusal=incomplete.cases.find(row=>!row.body.grounded)
+  refusal.body.web={state:'unavailable'}
+  assert.equal(gradeHoldout(incomplete,{release}).pass,7)
   const bad=structuredClone(full)
   bad.cases[0].body.answer=bad.cases[0].body.answer.replace('[Nguồn 1]','[Nguồn 1e0]')
   bad.cases[1].body.sources[0].source='related-secondary.md'
   bad.cases[2].body.verification='off'
   bad.cases[4].status=503;bad.cases[4].body.reason='knowledge_unavailable'
   assert.equal(gradeHoldout(bad,{release}).pass,4)
+})
+
+test('capture harness uses both cookies, rejects redirects and omits credentials from reports',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'dylxn-synthetic-'))
+  try{
+    const output=join(dir,'capture.json')
+    const env={...process.env,DYLXN_DEMO_ACCESS_COOKIE:'sample.fake.jwt',DYLXN_DEMO_SESSION_COOKIE:'a'.repeat(36)}
+    const mock=`
+      globalThis.fetch=async(url,opts)=>{
+        if(opts.redirect!=='error'||opts.headers.Origin!==new URL(url).origin||
+           opts.headers.Cookie!=='CF_Authorization=sample.fake.jwt; __Host-dylxn='+'a'.repeat(36))throw Error('Unexpected headers')
+        return url.endsWith('/health')?Response.json({ui:'owner-pin-v28'}):Response.json({},{status:403})
+      }
+    `
+    const r=spawnSync(process.execPath,['--import','data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),
+      fileURLToPath(new URL('../eval/capture-holdout.mjs',import.meta.url)),output,'kb-00000000000000ab'],
+      {env,encoding:'utf8'})
+    assert.equal(r.status,1)
+    const file=readFileSync(output,'utf8')
+    assert.doesNotMatch(file+r.stdout+r.stderr,/sample\.fake\.jwt|a{36}/)
+    assert.equal(JSON.parse(file).cases[0].status,403)
+  }finally{rmSync(dir,{recursive:true,force:true})}
 })

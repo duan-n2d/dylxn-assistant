@@ -50,6 +50,7 @@ export function evaluateAnswer(spec,capture,{ui=false,release}={}) {
   if(/(?:\[(?:Source|Nguồn)\b)(?![^\]\r\n]*\])/iu.test(b.answer)) errs.push('unclosed citation marker')
   if(refs.some(r=>!Number.isSafeInteger(r.number)||r.number>b.sources.length)) errs.push('invalid or out-of-range citation')
   if(spec.expect==='refusal') {
+    if(b.retrieval==='degraded'||(b.web&&!['no_match','insufficient'].includes(b.web.state)))errs.push('incomplete retrieval cannot establish a refusal')
     if(b.grounded!==false) errs.push('expected grounded=false')
     if(!['no_relevant','insufficient'].includes(b.reason)) errs.push('expected no_relevant or insufficient; a runtime failure is not a refusal')
     const refusal=normalize(b.answer).replace(/[.!?…]+$/u,'').trim()

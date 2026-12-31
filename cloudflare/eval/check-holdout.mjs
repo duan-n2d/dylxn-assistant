@@ -44,6 +44,7 @@ export function gradeHoldout(capture,{release}={}){
     const ids=sourceIds(body.answer)
     if(/\[(?:Source|Nguồn)\b(?![^\]\r\n]*\])/iu.test(body.answer)||ids.some(id=>!Number.isSafeInteger(id)||id<1||id>body.sources.length))failures.push('invalid citation')
     if(spec.outcome==='refusal'){
+      if(body.retrieval==='degraded'||(body.web&&!['no_match','insufficient'].includes(body.web.state)))failures.push('incomplete retrieval cannot establish a refusal')
       if(body.grounded!==false||!['no_relevant','insufficient'].includes(body.reason)||!refusalText.test(normalize(body.answer))||body.sources.length||ids.length)failures.push('expected an honest refusal, not an outage or a source-backed answer')
     }else{
       if(body.grounded!==true||!ids.length)failures.push('expected a sourced answer')
