@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     cloudflare_embedding_model: str = "@cf/baai/bge-m3"
     cloudflare_llm_model: str = "@cf/google/gemma-4-26b-a4b-it"
 
-    # When set, /ask requires "Authorization: Bearer <token>"; /health stays open.
+    # FastAPI /ask requires "Authorization: Bearer <token>"; /health stays open.
     app_token: str = ""
 
     model_config = SettingsConfigDict(

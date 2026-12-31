@@ -47,8 +47,12 @@ def git_revision() -> str:
 def run(label: str) -> None:
     sys.path.insert(0, str(ROOT / "src"))
 
-    from de_assistant.evaluation import evaluate, load_golden_set, validate_golden_set
-    from de_assistant.ingestion.corpus import load_corpus
+    from de_assistant.evaluation import (
+        evaluate,
+        load_golden_set,
+        validate_golden_set,
+        verified_local_chunks,
+    )
     from de_assistant.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL, embed_query
     from de_assistant.retrieval.keyword_store import keyword_search
     from de_assistant.retrieval.retriever import Retriever
@@ -56,13 +60,13 @@ def run(label: str) -> None:
 
     questions = load_golden_set(GOLDEN)
 
-    chunks = load_corpus(ROOT / "knowledge").chunks
+    k = 10
+    retriever = Retriever(limit=k, backend="local")
+    chunks = verified_local_chunks(retriever.client, ROOT / "knowledge")
     errors = validate_golden_set(questions, [(c.source, c.heading) for c in chunks])
     if errors:
         raise SystemExit("Golden set does not match the knowledge base:\n" + "\n".join(errors))
 
-    k = 10
-    retriever = Retriever(limit=k)  # owns the only local Qdrant client
     embed_query("warm up")  # load the model before timing anything
 
     def semantic(question: str):
@@ -180,6 +184,9 @@ def answers_section() -> list[str]:
         "",
         f"Run {data['run_at']} with generator `{data['generator']}` and judge `{data['judge']}`, "
         f"retrieval `{data['retrieval_mode']}`, on {s['n']} golden questions.",
+        "",
+        "Grounding mode — "
+        + data.get("grounding_mode", "legacy raw generation, before service checks"),
         "",
         "| Metric | Value |",
         "|---|---|",

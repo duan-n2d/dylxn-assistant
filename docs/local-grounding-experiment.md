@@ -1,7 +1,7 @@
 # Local presented-evidence accounting and optional strict grounding experiment
 
 Scope: local/hybrid Python RAGService.ask and authenticated FastAPI /ask.
-Cloudflare Worker, model providers, retrieval algorithms and provider fallback are unchanged.
+The Worker has a separate citation path. Neither path switches providers on failure.
 These are source-accounting improvements and experimental quote checks, not a real model
 accuracy result or general semantic verification. Review before release.
 
@@ -49,6 +49,10 @@ is established. Keep strict opt-in; evaluate coverage/quality independently befo
 
 Regression: uv run --no-sync pytest -q tests/test_grounding.py tests/test_context.py
 tests/test_api_failures.py in a locked offline environment. Synthetic text, stub retrieval/LLM
-and authenticated in-process HTTP; no external API/model use. Earlier scripts/eval_answers.py
-directly invokes Ollama rather than this authenticated route and is not validation of this gate.
-No external model or legacy benchmark was run.
+and authenticated in-process HTTP; no external API/model use. The current scripts/eval_answers.py calls
+RAGService with an Ollama adapter and judges only returned excerpts in citation order.
+The evaluator records the mode and excludes clipped answers and malformed verdicts from
+support counts. Historical raw-generation results predate these checks. Both evaluation
+commands require a local index matching the readable corpus. Rebuild before testing strict
+mode so hard-split sections are marked and excluded. No live quality claim follows from
+these synthetic tests.

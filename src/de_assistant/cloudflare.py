@@ -63,12 +63,16 @@ def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: i
         json={"messages": messages, "max_tokens": max_tokens},
         timeout=120.0,
     )
+    choices = result.get("choices") or [{}]
+    if result.get("finish_reason") in ("length", "max_tokens") or choices[0].get(
+        "finish_reason"
+    ) in ("length", "max_tokens"):
+        raise RuntimeError("Incomplete generation")
     response = result.get("response")
     if isinstance(response, str):
         return response
     if response is not None:
-        return json.dumps(response)
-    choices = result.get("choices") or [{}]
+        raise RuntimeError("Invalid generation")
     return choices[0].get("message", {}).get("content", "")
 
 

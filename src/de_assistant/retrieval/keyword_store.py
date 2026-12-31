@@ -52,9 +52,25 @@ def _get_field(value: Any, *keys: str) -> Any:
     return None
 
 
+def begin_sync(db_path: Path) -> None:
+    """Persist an interruption marker before the first vector mutation."""
+    with closing(get_connection(db_path)) as connection:
+        connection.execute("CREATE TABLE IF NOT EXISTS sync_incomplete (id INTEGER)")
+        connection.commit()
+
+
+def check_sync(connection: sqlite3.Connection) -> None:
+    if connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_incomplete'"
+    ).fetchone():
+        raise RuntimeError("Index sync was interrupted. Run scripts/build_index.py again.")
+
+
 def index_chunks(
     chunks: list[Any],
     db_path: Path = DEFAULT_FTS_DB,
+    *,
+    complete_sync: bool = False,
 ) -> None:
     """
     Store chunk metadata and content into SQLite FTS index.
@@ -102,6 +118,8 @@ def index_chunks(
                 ),
             )
 
+        if complete_sync:
+            connection.execute("DROP TABLE IF EXISTS sync_incomplete")
         connection.commit()
 
 
@@ -161,13 +179,15 @@ def keyword_search(
     search into semantic search without anyone noticing.
     """
     normalized = build_match_query(query)
-    if normalized is None:
-        return []
-
     if not db_path.is_file():
         raise RuntimeError(f"Keyword index not found: {db_path}")
 
     with closing(get_connection(db_path)) as connection:
+        check_sync(connection)
+        if normalized is None:
+            if not connection.execute("SELECT 1 FROM chunks_fts LIMIT 1").fetchone():
+                raise RuntimeError(f"Keyword index is empty: {db_path}")
+            return []
         rows = connection.execute(
             """
             SELECT

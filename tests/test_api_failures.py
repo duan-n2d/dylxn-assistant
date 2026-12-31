@@ -43,7 +43,7 @@ def api(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(settings, "app_mode", "local")
     monkeypatch.setattr(settings, "llm_provider", "mock")
-    monkeypatch.setattr(settings, "app_token", "")
+    monkeypatch.setattr(settings, "app_token", "synthetic-owner-api-token-for-tests")
     monkeypatch.delitem(sys.modules, "de_assistant.api.main", raising=False)
     module = importlib.import_module("de_assistant.api.main")
     yield module
@@ -53,7 +53,9 @@ def api(tmp_path: Path, monkeypatch):
 
 def ask(api, question: str = "Grain là gì?") -> httpx.Response:
     return TestClient(api.app, raise_server_exceptions=False).post(
-        "/ask", json={"question": question}
+        "/ask",
+        json={"question": question},
+        headers={"Authorization": "Bearer synthetic-owner-api-token-for-tests"},
     )
 
 
@@ -99,6 +101,10 @@ def reply(status: int, **kwargs):
         pytest.param(reply(404, json={"error": "model 'private' not found"}), id="unknown-model"),
         pytest.param(reply(500, text="private stack trace"), id="server-error"),
         pytest.param(reply(200, text="<html>private proxy</html>"), id="not-json"),
+        pytest.param(
+            reply(200, json={"response": "partial [Source 1]", "done_reason": "length"}),
+            id="clipped",
+        ),
         pytest.param(reply(200, json={"private": 1}), id="unexpected-json"),
     ],
 )
@@ -125,6 +131,7 @@ def test_provider_failure_is_a_503_and_nobody_else_is_asked(api, monkeypatch, ca
     assert "private" not in response.text and "10.0.0.7" not in response.text
     assert called == ["http://localhost:11434/api/generate"]
     assert "Could not answer" in caplog.text
+    assert "private" not in caplog.text and "10.0.0.7" not in caplog.text
 
 
 @pytest.mark.parametrize("answer", ["", "  \n", None])

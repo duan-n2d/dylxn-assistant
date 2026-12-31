@@ -10,7 +10,7 @@ from de_assistant.retrieval.context import Context, evidence_units
 from de_assistant.retrieval.retriever import RetrievedChunk
 
 _CITATION_LINE = re.compile(r"(.+?)\s+\[Source ([1-9][0-9]{0,2})\]")
-_CITATION_MARKER = re.compile(r"\[\s*sources?(?=\b|\d)", re.IGNORECASE)
+_CITATION_MARKER = re.compile(r"\[\s*(?:sources?|nguồn)(?=\b|\d)", re.IGNORECASE)
 _CITATION = re.compile(r"\[Source ([1-9][0-9]{0,2})\]")
 _EN_QUESTION = re.compile(r"(?:what (?:is|are) (?:the )?)(.+)", re.IGNORECASE)
 _VI_QUESTION = re.compile(r"(.+?) là gì", re.IGNORECASE)
@@ -98,7 +98,7 @@ def citation_accounted_answer(
     malformed marker, or omitted source means abstention. The answer prose is unchanged.
     """
     markers = list(_CITATION_MARKER.finditer(answer))
-    if not markers:
+    if not markers or not re.search(r"\w", _CITATION.sub("", answer)):
         return None
     numbers: dict[int, int] = {}
     selected: list[RetrievedChunk] = []
@@ -133,7 +133,10 @@ def grounded_answer(
     focus = _focus(question)
     if focus is None:
         return None
-    if any(_CORRECTIVE.search(source.content) for source in context.sources):
+    if any(
+        _CORRECTIVE.search(source.content) or source.metadata.get("hard_split")
+        for source in context.sources
+    ):
         return None
     # Refuse ambiguous/contradictory direct statements. Without a semantic verifier,
     # we cannot safely choose between differently worded candidate values.

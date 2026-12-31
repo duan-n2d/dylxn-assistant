@@ -74,15 +74,21 @@ git clone https://github.com/duan-n2d/dylxn-assistant.git && cd dylxn-assistant
 uv sync
 uv run python scripts/build_index.py          # downloads E5 once, builds Qdrant + FTS5
 uv run python scripts/search_knowledge.py     # hybrid retrieval for a sample question
+# Keep the same private machine token in both local shells.
+export APP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 uv run uvicorn de_assistant.api.main:app --port 8000
-curl -X POST localhost:8000/ask -H "Content-Type: application/json" \
+curl -X POST localhost:8000/ask -H "Authorization: Bearer $APP_TOKEN" -H "Content-Type: application/json" \
   -d '{"question":"Snowflake schema khác star schema thế nào?"}'
 ```
 
 Or with pip: `python -m venv .venv`, activate it, then `pip install -e . --group dev`.
 
-`LLM_PROVIDER=mock` is the default, so `/ask` returns real sources with a placeholder answer. Set
+`LLM_PROVIDER=mock` is the default. Its uncited placeholder now yields an abstention with empty sources. Set
 `LLM_PROVIDER=ollama` and `OLLAMA_MODEL` in `.env` (see `.env.example`) for generated answers.
+
+The private FastAPI server requires a randomly generated machine token (at least 32 printable
+ASCII characters). Keep it on loopback. The [Worker owner login](cloudflare/README.md#owner-login)
+uses a separate verified Access identity and PIN.
 
 Reproduce the evaluation:
 

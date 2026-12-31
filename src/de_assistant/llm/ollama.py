@@ -42,6 +42,8 @@ class OllamaLLM:
 
         data = response.json()
 
+        if data.get("done_reason") == "length" or data.get("done") is False:
+            raise RuntimeError("Incomplete generation")
         return data["response"]
 
     def stream_generate(

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import stat
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -44,7 +45,10 @@ def _reason(exc: Exception) -> str:
 
 
 def _load_file(path: Path, source: str) -> list[Chunk]:
-    size = path.stat().st_size
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("Expected a regular file")
+    size = info.st_size
     if size > MAX_FILE_BYTES:
         raise ValueError(f"file has {size:,} bytes, the limit is {MAX_FILE_BYTES:,}")
 

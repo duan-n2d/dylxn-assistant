@@ -26,8 +26,10 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from de_assistant.evaluation import load_golden_set  # noqa: E402
-from de_assistant.llm.prompts import SYSTEM_PROMPT, build_user_prompt  # noqa: E402
+from de_assistant.config import settings  # noqa: E402
+from de_assistant.evaluation import load_golden_set, verified_local_chunks  # noqa: E402
+from de_assistant.llm.ollama import OllamaLLM  # noqa: E402
+from de_assistant.rag import RAGService, ServiceUnavailableError  # noqa: E402
 from de_assistant.retrieval.context import build_context  # noqa: E402
 from de_assistant.retrieval.retriever import Retriever  # noqa: E402
 
@@ -65,6 +67,71 @@ def ollama(
     return data["response"], data.get("done_reason") == "length"
 
 
+class EvalModel(OllamaLLM):
+    truncated = False
+
+    def generate(self, prompt: str, system: str | None = None) -> str:
+        answer, self.truncated = ollama(
+            self.base_url, self.model, prompt, system or "", json_mode=False, num_predict=600
+        )
+        if self.truncated:
+            raise ValueError("Truncated answer")
+        return answer
+
+
+def judged_answer(retriever, question: str, model: EvalModel) -> dict:
+    """Exercise the service gate first. Judge only the returned evidence in citation order."""
+    started = time.perf_counter()
+    model.truncated = False
+    try:
+        result = RAGService(retriever, model).ask(question)
+    except ServiceUnavailableError:
+        if not model.truncated:
+            raise
+        result = None
+    elapsed = time.perf_counter() - started
+    record = {
+        "answer": result.answer if result else "",
+        "sources": [f"{c.source} :: {c.heading}" for c in result.sources] if result else [],
+        "supported": False,
+        "abstained": result is not None and not result.sources,
+        "unsupported_claims": [],
+        "answer_truncated": model.truncated,
+        "answer_seconds": round(elapsed, 2),
+    }
+    if not result or not result.sources:
+        return record
+    evidence = build_context(result.sources).text
+    raw, clipped = ollama(
+        model.base_url,
+        model.model,
+        f"Context:\n{evidence}\n\n---\n\nAnswer:\n{result.answer}\n\n---\n\nIs the answer grounded in the context?",
+        JUDGE_SYSTEM,
+        json_mode=True,
+        num_predict=400,
+    )
+    try:
+        verdict = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        verdict = None
+    if (
+        clipped
+        or not isinstance(verdict, dict)
+        or not isinstance(verdict.get("supported"), bool)
+        or not isinstance(verdict.get("abstained"), bool)
+        or not isinstance(verdict.get("unsupported_claims"), list)
+        or not all(isinstance(x, str) for x in verdict["unsupported_claims"])
+    ):
+        record["unsupported_claims"] = ["<invalid judge output>"]
+        return record
+    record["unsupported_claims"] = verdict["unsupported_claims"]
+    record["abstained"] = verdict["abstained"]
+    record["supported"] = (
+        verdict["supported"] and not verdict["abstained"] and not verdict["unsupported_claims"]
+    )
+    return record
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="gemma4:e4b")
@@ -73,58 +140,20 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=5, help="chunks retrieved per question")
     args = parser.parse_args()
 
+    if args.limit <= 0 or args.every <= 0:
+        parser.error("limit and every must be positive")
     questions = load_golden_set(ROOT / "eval" / "golden_set.yaml")[:: args.every]
-    retriever = Retriever(limit=args.limit, mode="hybrid")
-
+    retriever = Retriever(limit=args.limit, mode="hybrid", backend="local")
+    verified_local_chunks(retriever.client, ROOT / "knowledge")
+    model = EvalModel(model=args.model, base_url=args.base_url)
     records = []
     for q in questions:
-        chunks = retriever.retrieve(q.question)
-        context = build_context(chunks)
-
-        started = time.perf_counter()
-        answer, truncated = ollama(
-            args.base_url,
-            args.model,
-            build_user_prompt(question=q.question, context=context.text),
-            SYSTEM_PROMPT,
-            json_mode=False,
-            num_predict=600,
-        )
-        answer_seconds = time.perf_counter() - started
-
-        verdict_raw, _ = ollama(
-            args.base_url,
-            args.model,
-            f"Context:\n{context.text}\n\n---\n\nAnswer:\n{answer}\n\n---\n\nIs the answer grounded in the context?",
-            JUDGE_SYSTEM,
-            json_mode=True,
-            num_predict=400,
-        )
-        try:
-            verdict = json.loads(verdict_raw)
-        except json.JSONDecodeError:
-            verdict = {
-                "supported": False,
-                "abstained": False,
-                "unsupported_claims": ["<judge returned invalid JSON>"],
-            }
-
         records.append(
-            {
-                "id": q.id,
-                "question": q.question,
-                "answer": answer,
-                "sources": [f"{c.source} :: {c.heading}" for c in chunks],
-                "supported": bool(verdict.get("supported")),
-                "abstained": bool(verdict.get("abstained")),
-                "unsupported_claims": verdict.get("unsupported_claims", []),
-                "answer_truncated": truncated,
-                "answer_seconds": round(answer_seconds, 2),
-            }
+            {"id": q.id, "question": q.question, **judged_answer(retriever, q.question, model)}
         )
         print(
             f"{q.id}: supported={records[-1]['supported']} abstained={records[-1]['abstained']} "
-            f"truncated={truncated} ({answer_seconds:.1f}s)",
+            f"truncated={records[-1]['answer_truncated']} ({records[-1]['answer_seconds']:.1f}s)",
             flush=True,
         )
 
@@ -133,6 +162,7 @@ def main() -> None:
         "generator": args.model,
         "judge": args.model,
         "retrieval_mode": "hybrid",
+        "grounding_mode": settings.grounding_mode,
         "summary": {
             "n": len(records),
             "supported": sum(r["supported"] for r in records),

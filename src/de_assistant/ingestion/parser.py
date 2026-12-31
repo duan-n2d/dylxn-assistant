@@ -52,7 +52,10 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     if end is None:
         return {}, text
 
-    metadata = yaml.safe_load("\n".join(lines[1:end]))
+    header = "\n".join(lines[1:end])
+    if any(isinstance(token, yaml.tokens.AliasToken) for token in yaml.scan(header)):
+        raise ValueError("Aliases are unsupported in Markdown frontmatter")
+    metadata = yaml.safe_load(header)
     if metadata is None:  # nothing, or only comments
         metadata = {}
 

@@ -318,6 +318,8 @@ def test_next_run_repairs_an_interrupted_one(
         with pytest.raises(RuntimeError):
             index.sync(embed, model)
 
+    with pytest.raises(RuntimeError, match="interrupted"):
+        keyword_search("zebra", db_path=index.db)
     index.sync(model=model)
 
     assert index.ids() == ["knowledge/a.md:A:0", "knowledge/a.md:New:0"]
@@ -510,3 +512,60 @@ def test_cli_last_source_removed_keeps_old_index(tmp_path: Path, build, capsys) 
         assert list(read_payloads(client).values()) == before
     assert keyword_search("terminalmarker")
     assert keyword_store.read_chunks(keyword_store.DEFAULT_FTS_DB) == before
+
+
+@pytest.mark.parametrize("bad", [[], [[0.0]] * 3, [[float("nan")]] * 3, [[1.0], [1.0], [1.0, 2.0]]])
+def test_bad_first_batch_preserves_both_indexes(index, bad):
+    before = index.ids()
+    with pytest.raises(ValueError):
+        index.sync(lambda _: bad, model="other")
+    assert index.ids() == before
+    assert keyword_search("zebra", db_path=index.db)
+
+
+def test_interruption_then_parse_failure_keeps_one_committed_version(index, monkeypatch):
+    index.write("a.md", "# A\n\nx\n\n## Replacement\n\nlonger replacement\n")
+    monkeypatch.setattr(indexer, "EMBED_BATCH", 1)
+    with pytest.raises(RuntimeError):
+        index.sync(FakeEmbedder(fail_on_call=2))
+    with pytest.raises(RuntimeError, match="interrupted"):
+        keyword_search("?", db_path=index.db)
+    index.write("a.md", "---\ntitle: [\n---\ninvalid")
+    assert index.sync().retained == 2
+    assert len(keyword_search("alpha", db_path=index.db)) == 2
+    assert not keyword_search("replacement", db_path=index.db)
+
+
+def test_evaluation_refuses_stale_or_divergent_local_indexes(index):
+    from de_assistant.evaluation import verified_local_chunks
+    from de_assistant.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL
+
+    index.sync(model=DEFAULT_EMBEDDING_MODEL)
+    with closing(get_client(index.qdrant)) as client:
+        assert len(verified_local_chunks(client, index.knowledge, index.db)) == 3
+        index.write("b.md", "# B\n\nchanged")
+        with pytest.raises(ValueError, match="disagree"):
+            verified_local_chunks(client, index.knowledge, index.db)
+        index.write("b.md", "# B\n\nzebra\n")
+        with closing(sqlite3.connect(index.db)) as db:
+            db.execute("UPDATE chunks_fts SET content='other'")
+            db.commit()
+        with pytest.raises(ValueError, match="disagree"):
+            verified_local_chunks(client, index.knowledge, index.db)
+
+
+def test_partial_first_version_never_becomes_last_good(index, monkeypatch):
+    from de_assistant.retrieval import retriever
+
+    index.write("new.md", "# A\n\npartial\n\n## B\n\nsecond part\n")
+    monkeypatch.setattr(indexer, "EMBED_BATCH", 1)
+    with pytest.raises(RuntimeError):
+        index.sync(FakeEmbedder(fail_on_call=2))
+    monkeypatch.setattr(retriever, "DEFAULT_FTS_DB", index.db)
+    with closing(get_client(index.qdrant)) as client:
+        monkeypatch.setattr(retriever, "get_client", lambda: client)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            retriever.Retriever(mode="semantic", backend="local").retrieve("partial")
+    index.write("new.md", "---\ntitle: [\n---\nbad")
+    assert index.sync().retained == 0
+    assert not keyword_search("partial", db_path=index.db)

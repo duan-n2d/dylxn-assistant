@@ -236,6 +236,7 @@ def parse_yaml(path: Path, source: str | None = None) -> list[Document]:
                         title=path.name,
                         heading=heading,
                         content=context + content,
+                        metadata={"hard_split": True} if len(parts) > 1 else {},
                     )
                 )
     return documents
@@ -312,9 +313,14 @@ def parse_csv(path: Path, source: str | None = None) -> list[Document]:
 
     header = [cell.strip() or f"column_{n}" for n, cell in enumerate(table[0][1], start=1)]
     rows: list[tuple[int, str]] = []
+    expanded = 0
     for number, cells in table[1:]:
         values = zip(header, map(str.strip, cells), strict=True)
-        rows.append((number, "\n".join(f"{name}: {value}" for name, value in values if value)))
+        row = "\n".join(f"{name}: {value}" for name, value in values if value)
+        expanded += len(row)
+        if len(row) > DEFAULT_MAX_CHARS or expanded > 8_000_000:
+            raise ValueError("CSV row or expanded table too large to preserve column labels")
+        rows.append((number, row))
 
     documents = []
     start = 0

@@ -89,7 +89,7 @@ class RAGService:
                 "running and that the model name is correct."
             ) from exc
 
-        if not (answer or "").strip():
+        if not isinstance(answer, str) or not answer.strip():
             raise ServiceUnavailableError(
                 "The language model returned an empty answer. A reasoning model can use up its "
                 "output token limit before it answers; raise the limit (OLLAMA_NUM_PREDICT for "

@@ -47,7 +47,7 @@ def api(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(settings, "app_mode", "local")
     monkeypatch.setattr(settings, "llm_provider", "mock")
-    monkeypatch.setattr(settings, "app_token", "synthetic-grounding")
+    monkeypatch.setattr(settings, "app_token", "synthetic-owner-api-token-for-tests")
     monkeypatch.delitem(sys.modules, "de_assistant.api.main", raising=False)
     module = importlib.import_module("de_assistant.api.main")
     yield module
@@ -60,7 +60,7 @@ def ask(api, question, retriever, llm):
     return TestClient(api.app).post(
         "/ask",
         json={"question": question},
-        headers={"Authorization": "Bearer synthetic-grounding"},
+        headers={"Authorization": "Bearer synthetic-owner-api-token-for-tests"},
     )
 
 
@@ -155,6 +155,8 @@ def test_authenticated_ask_accepts_literal_supported_fact(api, question, content
     source_number = int(answer[-2])
     assert [s["source"] for s in r.json()["sources"]] == [f"knowledge/{source_number}.md"]
     assert "[Source 1]" in llm.prompts[0]
+    assert r.json()["sources"][0]["excerpt"] == content[source_number - 1]
+    assert r.json()["sources"][0]["chunk_id"] == f"chunk-{source_number}"
 
 
 def test_multi_source_citations_keep_positions_and_identities():
@@ -291,6 +293,8 @@ def test_default_rejects_citation_to_omitted_source(api, monkeypatch):
 @pytest.mark.parametrize(
     "reply",
     [
+        "[Source 1]",
+        "OLTP [Source 1] and [Nguồn 99].",
         "OLTP processes transactions.",
         "OLTP processes transactions [Source 0].",
         "OLTP processes transactions [Source 1, 2].",
@@ -344,3 +348,15 @@ def test_strict_opt_in_setting_is_not_default(monkeypatch):
 
     monkeypatch.delenv("GROUNDING_MODE", raising=False)
     assert Settings(_env_file=None).grounding_mode == "citation"
+
+
+def test_hard_split_fragment_is_not_a_complete_direct_fact():
+    from de_assistant.ingestion.chunker import chunk_documents
+    from de_assistant.ingestion.models import Document
+
+    doc = Document(source="x.md", title="x", heading=None, content="X is 12345 days.")
+    piece = chunk_documents([doc], max_chars=6, overlap_chars=1)[0]
+    retriever = StubRetriever(piece.content)
+    retriever.chunks[0].metadata = piece.metadata
+    assert piece.content == "X is 1"
+    assert RAGService(retriever, StubLLM("X is 1 [Source 1]")).ask("What is X?").sources == []

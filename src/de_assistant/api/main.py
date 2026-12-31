@@ -55,6 +55,8 @@ class SourceResponse(BaseModel):
     heading: str | None
     source: str
     score: float
+    chunk_id: str | None
+    excerpt: str
 
 
 class AskResponse(BaseModel):
@@ -86,7 +88,7 @@ def ask(request: AskRequest) -> AskResponse:
             request.question,
         )
     except ServiceUnavailableError as exc:
-        logger.exception("Could not answer a question")
+        logger.error("Could not answer a question: %s", exc)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     sources = [
@@ -95,6 +97,8 @@ def ask(request: AskRequest) -> AskResponse:
             heading=source.heading,
             source=source.source,
             score=source.score,
+            chunk_id=source.chunk_id,
+            excerpt=source.content,
         )
         for source in response.sources
     ]

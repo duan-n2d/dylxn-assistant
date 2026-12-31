@@ -15,7 +15,11 @@ def load_markdown_files(root: str | Path) -> list[Path]:
     if not root.exists():
         raise FileNotFoundError(f"Knowledge directory not found: {root}")
 
-    return sorted(root.rglob("*.md"))
+    return sorted(
+        p
+        for p in root.rglob("*.md")
+        if not p.is_symlink() and p.is_file() and p.resolve().is_relative_to(root.resolve())
+    )
 
 
 def find_knowledge_files(
@@ -39,10 +43,18 @@ def find_knowledge_files(
 
     found = []
     for folder, subfolders, names in os.walk(root, onerror=on_error):
-        subfolders[:] = [name for name in subfolders if not name.startswith(".")]
+        subfolders[:] = [
+            name
+            for name in subfolders
+            if not name.startswith(".") and not (Path(folder) / name).is_junction()
+        ]
         for name in names:
             path = Path(folder) / name
-            if not name.startswith(".") and path.suffix.lower() in suffixes:
+            if (
+                not name.startswith(".")
+                and path.suffix.lower() in suffixes
+                and not path.is_symlink()
+            ):
                 found.append((path.relative_to(root).parts, path))
 
     return [path for _, path in sorted(found)]

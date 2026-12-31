@@ -146,3 +146,23 @@ def test_cloudflare_build_uploads_markdown_only(tmp_path: Path, monkeypatch) -> 
     assert script.main() == 0
     assert "secret" not in str(sent)
     assert "knowledge/sub/a.md:A:0" in str(sent)
+
+
+def test_oversize_csv_row_and_alias_frontmatter_are_isolated(tmp_path):
+    write(tmp_path / "large.csv", "term\n" + "a" * 2000)
+    write(tmp_path / "alias.md", "---\nx: &val [1]\ny: *val\n---\nBody")
+    write(tmp_path / "ok.md", "Ok")
+    corpus = load_corpus(tmp_path)
+    assert len(corpus.failures) == 2 and len(corpus.chunks) == 1
+    assert corpus.chunks[0].content == "Ok"
+
+
+def test_linked_files_are_excluded(tmp_path, monkeypatch):
+    from de_assistant.ingestion.loader import load_markdown_files
+
+    write(tmp_path / "linked.md", "Unrelated")
+    write(tmp_path / "ok.md", "Allowed")
+    original = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda p: p.name == "linked.md" or original(p))
+    assert load_markdown_files(tmp_path) == [tmp_path / "ok.md"]
+    assert load_corpus(tmp_path).indexed == [tmp_path.name + "/ok.md"]

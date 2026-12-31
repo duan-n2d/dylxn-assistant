@@ -47,7 +47,10 @@ class OpenAICompatLLM:
             timeout=self.timeout,
         )
         response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"] or ""
+        choice = response.json()["choices"][0]
+        if choice.get("finish_reason") not in (None, "stop"):
+            raise RuntimeError("Incomplete generation")
+        return choice["message"]["content"] or ""
 
     def stream_generate(self, prompt: str, system: str | None = None) -> Iterator[str]:
         with httpx.stream(

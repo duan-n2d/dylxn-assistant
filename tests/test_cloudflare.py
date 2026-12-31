@@ -85,3 +85,15 @@ def test_hybrid_retriever_fuses_cloudflare_results(monkeypatch) -> None:
     assert by_id["a"].semantic_score == 0.9
     assert by_id["b"].keyword_score == 3.0
     assert json.dumps(by_id["a"].metadata) == "{}"
+
+
+def test_incomplete_workers_ai_answer_rejected(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(
+        cloudflare,
+        "_call",
+        lambda *a, **kw: {"response": "partial [Source 1]", "finish_reason": "length"},
+    )
+    with pytest.raises(RuntimeError, match="Incomplete"):
+        cloudflare.chat([])
